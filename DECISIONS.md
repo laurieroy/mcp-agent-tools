@@ -13,3 +13,5 @@
 
 **Agent loop bound:** `max_turns = 5` (spec default; enough for the 3-tool Seattle demo).
 
+**Design checkpoints:** I want a small responsibility/interface review before and after each implementation milestone so I learn why the design works, not just whether tests pass; M2 stays untouched for the audit.
+

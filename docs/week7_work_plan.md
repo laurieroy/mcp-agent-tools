@@ -26,6 +26,40 @@ every completed milestone.
    escape to the UI — don't repeat it.
 8. **Commit after each green milestone** with a message saying what changed and why.
 
+### Design checkpoint (every implementation milestone)
+
+Before coding, the agent proposes; the user approves:
+- **Responsibility:** what behavior does this module own?
+- **Interface:** what must callers know — inputs, outputs, errors,
+  configuration, and lifecycle?
+- **Ownership:** where do security rules, response parsing, and loop state
+  live? Avoid enforcing the same rule independently in multiple places.
+- **Test surface:** which observable behaviors will tests verify?
+
+Before marking the milestone done:
+- [ ] No provider response details have leaked into tool or UI logic
+- [ ] No duplicated security or normalization rules
+- [ ] Tests primarily verify behavior, not internal function handoffs
+- [ ] Review any growing parameter lists or shared mutable state
+- [ ] I can explain the module's responsibility and one failure path
+
+If a problem is found, propose the smallest refactor and its trade-off.
+Do not implement it without approval. Record only meaningful decisions
+in `DECISIONS.md`.
+
+**Milestone-specific questions**
+- **M1:** can the math evaluator be tested without MCP or an LLM?
+- **M2:** who owns MCP connection cleanup, tool-schema translation, and
+  conversation state? Identify responsibilities without refining the baseline.
+- **M3:** alongside security findings, note misplaced responsibilities or
+  duplicated rules. Review only; do not edit code during the audit.
+- **M4:** does each security rule have one enforcement owner? Can the loop
+  handle tool failure and turn exhaustion through a clear interface?
+- **M5:** does the UI collect input and display results/events without
+  reimplementing orchestration?
+- **M6:** with stdio, does the client launch the server as a child process
+  inside the container, without requiring a different transport?
+
 ### Milestone mechanics
 
 - **Branch per milestone,** named `mN-<one word>`: `m1-data`, `m2-baseline`,
@@ -94,8 +128,10 @@ every completed milestone.
 **Human steps**
 - [ ] Add the API key to `.env` yourself
 - [ ] Make one real LLM call and one real weather call; save both raw
-      responses into `tests/fixtures/` — every mock built later must mirror
-      these shapes, not idealized ones
+      responses into `tests/fixtures/` only after sanitizing secrets, personal
+      data, and local paths. Preserve response structure — every mock built
+      later must mirror these shapes, not idealized ones. Keep live smoke
+      runs separate from deterministic tests; tests need no keys or network.
 
 **Definition of Done**
 - [ ] `uv run python -c "import mcp, httpx, pydantic"` succeeds
@@ -142,6 +178,11 @@ seed script.
 (provider, model env var, stdio). Generates `src/server/mcp_server.py`, the
 three tools, `src/client/mcp_client.py`, `src/client/agent_loop.py`.
 **Do not let the agent refine or self-correct.**
+
+M2 is exempt from the normal green-test and refactor gates: capture test
+and runtime failures without fixing them. Its gate is faithful capture of
+an untouched baseline, not correctness. Review findings in M3; make fixes
+only after the review, in the M3 fix phase or M4.
 
 **Human steps**
 - [ ] Copy the exact prompt into `ai_prompt_log.md` (with model used)
@@ -261,8 +302,10 @@ implementation weight after the audit.
 **Goal:** someone else can run it from a clean clone (Option A).
 
 **Checklist**
-- [ ] `Dockerfile` + `docker-compose.yml`: MCP server + web UI as linked
-      processes/containers, end to end
+- [ ] `Dockerfile` + `docker-compose.yml`: web UI/client launches the MCP
+      server as a child process inside the same container over stdio, end
+      to end. Separate containers would require a transport change and a
+      new user-approved decision.
 - [ ] `.env` via `env_file` — key never baked into the image
 - [ ] `.dockerignore` excludes `.venv`, `.git`, `.env*`, `tests/`, `docs/`
 - [ ] `docker compose up` verified — real run, not "looks right"
