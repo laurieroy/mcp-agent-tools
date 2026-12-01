@@ -2,6 +2,8 @@
 
 **LLM:** Anthropic Claude, model name via `AGENT_MODEL` env var (never hard-coded). I already have an Anthropic key; the `openai` dep stays until the M7 cleanup pass.
 
+**Agent model:** Claude Haiku (`claude-haiku-5-5`), no extended thinking — fast and cheap for a 3-tool loop; the LLM fixture is captured without thinking blocks.
+
 **MCP transport:** stdio — the client spawns the server as a child process; no ports or extra process management for a local assignment.
 
 **Layout:** spec `src/` layout (`src/server`, `src/client`, `src/app.py`). Dropped the `uv init` boilerplate (`src/mcp_agent_tools`, `[project.scripts]`, `build-system`); `package = false` since this app is never pip-installed.

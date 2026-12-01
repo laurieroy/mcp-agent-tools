@@ -86,7 +86,7 @@ in `DECISIONS.md`.
 
 | # | Milestone | Effort | Status |
 |---|---|---|---|
-| M0 | Setup and decisions | ~5% | ☐ — repo initialized; decisions + housekeeping remain |
+| M0 | Setup and decisions | ~5% | ☑ |
 | M1 | Seed data + math evaluator | ~10% | ☐ |
 | M2 | Baseline AI draft (captured untouched) | ~10% | ☐ |
 | M3 | Cross-model security audit | ~15% | ☐ |
@@ -116,25 +116,22 @@ in `DECISIONS.md`.
 - [x] Python version: spec says pin 3.11; repo is currently `>=3.13`. Decide and log — staying on 3.13 is a defensible call but should be deliberate.
 
 **Decisions to make first** (log each in `DECISIONS.md`, your voice)
-- [x] LLM provider + model for the agent loop (spec default: OpenAI
-      `gpt-4o-mini`; `openai` is already a dependency — but Anthropic also
-      works and you may prefer reusing a key)
-- [x] MCP transport: `stdio` recommended — simplest, no port management,
-      client spawns the server as a child process
+- [x] LLM provider + model for the agent loop 
+- [x] MCP transport: `stdio` recommended — simplest, no port management, client spawns the server as a child process
 - [x] Weather API: Open-Meteo recommended — real REST API, no key required
 - [x] Model env var name (e.g. `AGENT_MODEL`) — never hard-code a model
 - [x] `max_turns` bound for the agent loop (spec suggests 5)
 
 **Human steps**
-- [ ] Add the API key to `.env` yourself
-- [ ] Make one real LLM call and one real weather call; save both raw
+- [x] Add the API key to `.env` yourself
+- [x] Make one real LLM call and one real weather call; save both raw
       responses into `tests/fixtures/` only after sanitizing secrets, personal
       data, and local paths. Preserve response structure — every mock built
       later must mirror these shapes, not idealized ones. Keep live smoke
       runs separate from deterministic tests; tests need no keys or network.
 
 **Definition of Done**
-- [ ] `uv run python -c "import mcp, httpx, pydantic"` succeeds
+- [x] `uv run python -c "import mcp, httpx, pydantic"` succeeds
 - [x] Decisions logged in `DECISIONS.md`
 - [x] Housekeeping list complete; committed
 
