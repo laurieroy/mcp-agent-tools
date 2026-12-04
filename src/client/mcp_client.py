@@ -45,8 +45,8 @@ class MCPClient:
         """Invoke a tool and return its text output (errors returned as strings)."""
         try:
             result = await self.session.call_tool(name, arguments)
-        except Exception as exc:
-            return f"Error calling tool {name}: {exc}"
+        except Exception:
+            return f"Error calling tool {name}: Tool unavailable."
         text = "\n".join(c.text for c in result.content if isinstance(c, TextContent))
         if result.is_error:
             return f"Tool {name} failed: {text}"
