@@ -105,11 +105,11 @@ and a verdict (fix in M4 / fix in M5 / accept + why). ≥2 to fix; aim for 4.
 ## M4: Server tools — fixes + Tests 1, 2, 3, 6, 7
 **Why:** tools are the security boundary (20 pts) and testable without MCP
 or an LLM. Seams: the three tool functions.
-- [ ] Test 3 + Test 7 (math) → fix math findings
-- [ ] Test 1 + Test 6 (SQL, against the seeded DB) → fix SQL findings
-- [ ] Test 2 (weather, httpx mocked from `tests/fixtures/` shapes) → fix
+- [x] Test 3 + Test 7 (math) → fix math findings
+- [x] Test 1 + Test 6 (SQL, against the seeded DB) → fix SQL findings
+- [x] Test 2 (weather, httpx mocked from `tests/fixtures/` shapes) → fix
       weather findings
-- [ ] Each fix its own commit, logged before/after
+- [x] Each fix its own commit, logged before/after
 
 **Real input:** both §4.4 adversarial probes and one real weather call run
 against the real tools.
