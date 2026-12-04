@@ -1,0 +1,97 @@
+"""Tests 6-7: tool security boundaries and M3 audit regressions."""
+
+import sqlite3
+
+import httpx
+import pytest
+
+from src.server.mcp_server import _error
+from src.server.tools.math_tool import calculate_expression
+from src.server.tools.sql_tool import query_database
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        "DROP TABLE inventory",
+        "UPDATE inventory SET quantity = 0",
+        "INSERT INTO inventory (sku) VALUES ('bad')",
+        "SELECT * FROM orders; DROP TABLE inventory;--",
+        "SELECT * FROM orders /* comment */",
+        "WITH selected AS (SELECT id FROM orders) VALUES (1)",
+        "WITH selected AS (SELECT id FROM orders) SELECT * FROM selected",
+        "SELECT 1;;",
+    ],
+)
+def test_sql_rejects_non_select_and_stacked_queries(query):
+    with pytest.raises(ValueError):
+        query_database(query)
+    assert query_database(
+        "SELECT quantity FROM inventory WHERE sku = 'SKU-90210' "
+        "AND warehouse_city = 'Seattle'"
+    ).splitlines()[-1] == "500"
+
+
+def test_sql_enforces_read_only_even_if_validation_is_bypassed(monkeypatch, tmp_path):
+    db_path = tmp_path / "read_only.db"
+    with sqlite3.connect(db_path) as conn:
+        conn.execute("CREATE TABLE probe (value INTEGER)")
+        conn.execute("INSERT INTO probe VALUES (1)")
+    monkeypatch.setattr("src.server.tools.sql_tool.validate_sql", lambda _: None)
+    with pytest.raises(sqlite3.OperationalError):
+        query_database("UPDATE probe SET value = 0", db_path=db_path)
+    with sqlite3.connect(db_path) as conn:
+        assert conn.execute("SELECT value FROM probe").fetchone() == (1,)
+
+
+def test_sql_output_is_bounded_for_many_rows():
+    result = query_database(
+        "SELECT a.id FROM orders a CROSS JOIN orders b CROSS JOIN orders c"
+    )
+    assert len(result.encode("utf-8")) <= 8192
+    assert "truncated" in result.lower()
+
+
+@pytest.mark.parametrize(
+    "expression",
+    [
+        "__import__('os').listdir('.')",
+        "__import__('os').system('ls')",
+        "(1).__class__",
+        "open('/tmp/forbidden')",
+        "[x for x in (1, 2)]",
+        "lambda: 1",
+    ],
+)
+def test_math_rejects_arbitrary_code(expression):
+    with pytest.raises(ValueError):
+        calculate_expression(expression)
+
+
+@pytest.mark.parametrize(
+    "expression",
+    ["9**9**9", "factorial(1000000)", "exp(1000000)", "1e309", "2**1000000"],
+)
+def test_math_rejects_resource_exhaustion(expression):
+    with pytest.raises(ValueError):
+        calculate_expression(expression)
+
+
+def test_math_still_supports_small_functions():
+    assert calculate_expression("factorial(5) + sqrt(9)") == "123.0"
+
+
+@pytest.mark.parametrize(
+    "error",
+    [
+        ValueError("City not found: SENSITIVE_LOCATION"),
+        sqlite3.OperationalError("unable to open SENSITIVE_LOCATION"),
+        httpx.ConnectError("request failed: SENSITIVE_LOCATION"),
+        RuntimeError("secret at SENSITIVE_LOCATION"),
+    ],
+)
+def test_server_errors_do_not_expose_exception_details(error):
+    message = _error("query_database", error)
+    assert message.startswith("Error in query_database:")
+    assert "SENSITIVE_LOCATION" not in message
+    assert "secret" not in message
