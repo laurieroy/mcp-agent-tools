@@ -1,0 +1,46 @@
+"""Read-only SQLite query tool."""
+
+import re
+import sqlite3
+from pathlib import Path
+
+DB_PATH = Path(__file__).resolve().parents[3] / "data" / "enterprise_ops.db"
+
+FORBIDDEN_KEYWORDS = re.compile(
+    r"\b(DROP|DELETE|UPDATE|INSERT|ALTER|TRUNCATE|ATTACH|DETACH|CREATE|REPLACE|PRAGMA|VACUUM)\b",
+    re.IGNORECASE,
+)
+
+
+def validate_sql(sql_query: str) -> None:
+    """Raise ValueError unless the query is a single read-only SELECT statement."""
+    query = sql_query.strip().rstrip(";").strip()
+    if not query:
+        raise ValueError("Query is empty.")
+    if ";" in query:
+        raise ValueError("Multiple statements are not allowed.")
+    if "--" in query or "/*" in query:
+        raise ValueError("SQL comments are not allowed.")
+    if not re.match(r"^(SELECT|WITH)\b", query, re.IGNORECASE):
+        raise ValueError("Only SELECT queries are allowed.")
+    match = FORBIDDEN_KEYWORDS.search(query)
+    if match:
+        raise ValueError(f"Forbidden keyword: {match.group(1).upper()}")
+
+
+def query_database(sql_query: str, db_path: Path = DB_PATH) -> str:
+    """Run a validated read-only SELECT against the enterprise ops database.
+
+    Returns rows formatted as a pipe-separated table with a header line.
+    """
+    validate_sql(sql_query)
+    uri = f"file:{db_path}?mode=ro"
+    with sqlite3.connect(uri, uri=True) as conn:
+        cursor = conn.execute(sql_query)
+        columns = [d[0] for d in cursor.description or []]
+        rows = cursor.fetchall()
+    if not rows:
+        return "No rows returned."
+    lines = [" | ".join(columns)]
+    lines += [" | ".join(str(v) for v in row) for row in rows]
+    return "\n".join(lines)
