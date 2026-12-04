@@ -3,6 +3,9 @@
 Run: uv run python -m src.server.mcp_server
 """
 
+import sqlite3
+
+import httpx
 from mcp.server.mcpserver import MCPServer
 
 from src.server.tools import math_tool, sql_tool, weather_tool
@@ -12,7 +15,15 @@ mcp = MCPServer("enterprise-ops-tools")
 
 def _error(tool: str, exc: Exception) -> str:
     """Format a tool failure as a short error string for the model."""
-    return f"Error in {tool}: {type(exc).__name__}: {exc}"
+    if isinstance(exc, ValueError):
+        category = "Invalid input or unavailable data"
+    elif isinstance(exc, sqlite3.Error):
+        category = "Database unavailable"
+    elif isinstance(exc, httpx.HTTPError):
+        category = "Weather service unavailable"
+    else:
+        category = "Tool unavailable"
+    return f"Error in {tool}: {category}."
 
 
 @mcp.tool()

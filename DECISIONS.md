@@ -21,3 +21,4 @@
 
 **Plan reorder:** milestones follow the spec's step order — baseline before any hand-written tool code, so M2 stays untouched and the audit has a real target; math moves from M1 to M4, hardening splits into M4 (tools) and M5 (client/loop), and math resource exhaustion is an M3 audit item.
 
+**M4 SQL scope:** reject CTEs and require a top-level `SELECT` rather than parsing `WITH` forms — keeps the read-only contract simple and unambiguous.
