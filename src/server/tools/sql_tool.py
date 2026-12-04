@@ -2,9 +2,14 @@
 
 import re
 import sqlite3
+from contextlib import closing
 from pathlib import Path
 
 DB_PATH = Path(__file__).resolve().parents[3] / "data" / "enterprise_ops.db"
+MAX_ROWS = 100
+MAX_OUTPUT_BYTES = 8192
+MAX_QUERY_LENGTH = 4096
+TRUNCATED = "[Results truncated]"
 
 FORBIDDEN_KEYWORDS = re.compile(
     r"\b(DROP|DELETE|UPDATE|INSERT|ALTER|TRUNCATE|ATTACH|DETACH|CREATE|REPLACE|PRAGMA|VACUUM)\b",
@@ -14,14 +19,18 @@ FORBIDDEN_KEYWORDS = re.compile(
 
 def validate_sql(sql_query: str) -> None:
     """Raise ValueError unless the query is a single read-only SELECT statement."""
-    query = sql_query.strip().rstrip(";").strip()
+    if len(sql_query) > MAX_QUERY_LENGTH:
+        raise ValueError("Query is too long.")
+    query = sql_query.strip()
+    if query.endswith(";"):
+        query = query[:-1].strip()
     if not query:
         raise ValueError("Query is empty.")
     if ";" in query:
         raise ValueError("Multiple statements are not allowed.")
     if "--" in query or "/*" in query:
         raise ValueError("SQL comments are not allowed.")
-    if not re.match(r"^(SELECT|WITH)\b", query, re.IGNORECASE):
+    if not re.match(r"^SELECT\b", query, re.IGNORECASE):
         raise ValueError("Only SELECT queries are allowed.")
     match = FORBIDDEN_KEYWORDS.search(query)
     if match:
@@ -35,12 +44,24 @@ def query_database(sql_query: str, db_path: Path = DB_PATH) -> str:
     """
     validate_sql(sql_query)
     uri = f"file:{db_path}?mode=ro"
-    with sqlite3.connect(uri, uri=True) as conn:
+    with closing(sqlite3.connect(uri, uri=True)) as conn:
+        conn.setlimit(sqlite3.SQLITE_LIMIT_LENGTH, MAX_OUTPUT_BYTES)
         cursor = conn.execute(sql_query)
         columns = [d[0] for d in cursor.description or []]
-        rows = cursor.fetchall()
+        rows = cursor.fetchmany(MAX_ROWS + 1)
     if not rows:
         return "No rows returned."
     lines = [" | ".join(columns)]
-    lines += [" | ".join(str(v) for v in row) for row in rows]
+    used = len(lines[0].encode("utf-8"))
+    for row in rows[:MAX_ROWS]:
+        line = " | ".join(str(v) for v in row)
+        size = len(line.encode("utf-8")) + 1
+        if used + size + len(TRUNCATED.encode("utf-8")) + 1 > MAX_OUTPUT_BYTES:
+            lines.append(TRUNCATED)
+            break
+        lines.append(line)
+        used += size
+    else:
+        if len(rows) > MAX_ROWS:
+            lines.append(TRUNCATED)
     return "\n".join(lines)
