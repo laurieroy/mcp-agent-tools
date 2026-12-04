@@ -27,3 +27,8 @@ package = false
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
+
+[dependency-groups]
+dev = [
+    "jsonschema>=4.26.0",
+]
