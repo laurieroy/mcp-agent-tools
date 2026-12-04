@@ -78,10 +78,10 @@ SKU-90210|Seattle|500
 (Anthropic, `AGENT_MODEL`, stdio, Python 3.13). Generates `mcp_server.py`,
 the three tools, `mcp_client.py`, `agent_loop.py`. No refining, no
 self-correction, no tests.
-- [ ] Exact prompt + model used logged verbatim in `ai_prompt_log.md`
-- [ ] Raw output committed alone: `baseline: unmodified AI output`
-- [ ] Real run: §3 Seattle prompt fired once; outcome logged as-is
-- [ ] Failures noted, not fixed (this milestone has no green-test gate)
+- [x] Exact prompt + model used logged verbatim in `ai_prompt_log.md`
+- [x] Raw output committed alone: `baseline: unmodified AI output`
+- [x] Real run: §3 Seattle prompt fired once; outcome logged as-is
+- [x] Failures noted, not fixed (this milestone has no green-test gate)
 
 ## M3: Cross-model audit — review only
 **Why:** same-model review shares blind spots. Run in a different session

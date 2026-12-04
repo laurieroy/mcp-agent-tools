@@ -80,3 +80,59 @@
 - **Agent choices:** no `data/enterprise_ops.db` (M1 seed script creates it; `.gitkeep` holds the folder); no `src/server/tools/__init__.py` (not in the tree).
 - **Bugs logged:** none found.
 
+## M2 untouched AI baseline — 2026-12-04
+
+- **Model used:** Fusion (Claude Opus 5.5 Medium + SWE-2 Medium) — self-reported
+- **Prompt (verbatim):**
+  ```
+  # You are a Principal AI Agent Architect specializing in tool integration and the Model Context Protocol (MCP).
+
+  ## Build an end-to-end Python 3.13+ system featuring an MCP server with three distinct tools and a client application executing an autonomous function-calling loop.
+
+  ## Architecture Requirements:
+
+  ### MCP Server (src/server/mcp_server.py) using the official MCP Python SDK (`FastMCP`):
+     - Tool 1: `query_database(sql_query: str) -> str`
+       * Connects to SQLite (data/enterprise_ops.db).
+       * Enforces STRICT READ-ONLY safety: Parse the SQL using regular expressions or an AST validator to block any DDL/DML statements (DROP, DELETE, UPDATE, INSERT, ALTER, TRUNCATE, ATTACH). Open SQLite with `file:...uri=true?mode=ro`.
+
+     - Tool 2: `get_current_weather(city: str) -> str`
+       * Calls a real REST API (e.g., Open-Meteo geocoding + forecast API) asynchronously via `httpx.AsyncClient`.
+       * Returns structured temperature, weather conditions, precipitation, and wind speed.
+
+     - Tool 3: `calculate_expression(expression: str) -> str`
+       * Evaluates algebraic and arithmetic expressions deterministically.
+       * MUST NOT use Python's built-in `eval()` or `exec()`. Parse using `ast.parse` with a visitor pattern allowing only safe operators (+, -, *, /, **, %, parentheses, math functions).
+
+  ### MCP Client & Agent Loop (src/client/agent_loop.py):
+     - Connects to the MCP server via `stdio` transport using `mcp.ClientSession`.
+     - Dynamically calls `session.list_tools()` to discover available tools and convert MCP tool schemas into standard OpenAI tool definitions.
+     - Implements a robust multi-turn function-calling loop:
+       * Send user prompt and tool definitions to the LLM (e.g., ANTHROPIC AGENT_MODEL=claude-haiku-5-5 ).
+       * If model returns `tool_calls`, invoke the matching MCP tool via `session.call_tool()`.
+       * Append the tool result message (`role="tool"`, matching `tool_call_id`) and repeat the loop until the model emits a final natural language answer (or reaches `max_turns=5`).
+
+  ### Error Handling & Typing:
+     - Provide type hints, docstrings, and informative tool descriptions so the LLM knows when to invoke each tool.
+     - Tool failures must return formatted error messages to the model instead of crashing the server process.
+
+  Provide clean, modular code split into the specified directory files.
+
+  Follow [week7_work_plan.md](docs/week7_work_plan.md) M2
+  ```
+- **Raw output (unmodified, committed alone as `cab628f` "Implement M2 MCP server and Anthropic agent loop", tagged `baseline`):**
+  - `src/server/tools/sql_tool.py` — regex validator (single statement, no comments, must start `SELECT`/`WITH`, forbidden-keyword list) + `sqlite3` with `file:...?mode=ro` URI
+  - `src/server/tools/weather_tool.py` — `httpx.AsyncClient(timeout=10)`, Open-Meteo geocode → forecast, normalized JSON (temp, WMO conditions, precipitation, wind)
+  - `src/server/tools/math_tool.py` — `ast.NodeVisitor` whitelist (BinOp/UnaryOp/numeric Constant/Name constants/Call to allowlisted math funcs); no `eval`/`exec`
+  - `src/server/mcp_server.py` — `MCPServer` registering the 3 tools; each wrapper catches exceptions and returns `Error in <tool>: <Type>: <msg>`
+  - `src/client/mcp_client.py` — `MCPClient`: stdio spawn of `python -m src.server.mcp_server`, `list_tools()` → Anthropic `{name, description, input_schema}`, `call_tool()` returns text or error string
+  - `src/client/agent_loop.py` — `run_agent()` Anthropic Messages loop, `max_turns` bound, `tool_use` → `tool_result` with matching `tool_use_id`; CLI `main()` reads `AGENT_MODEL` / `AGENT_MAX_TURNS`
+- **Adaptations (M0 decisions, not refinements):** `FastMCP` → `mcp.server.mcpserver.MCPServer` (installed `mcp` 2.3.0 removed `mcp.server.fastmcp`); OpenAI `tool_calls` / `role="tool"` / `tool_call_id` → Anthropic `tool_use` / `tool_result` / `tool_use_id`; tool schemas mapped to Anthropic format, not OpenAI.
+- **Real run (§3 Seattle prompt), 2026-12-04:** exit 0. Final answer: stock OK (Seattle 500 units vs 100 ordered, 400 surplus); no rainfall delay (partly cloudy, 0.0 mm, 1.5 km/h wind, 8.9 °C); insurance $448.00 = 3.5% of $12,800.00; order status pending. Figures match the seeded DB, and 12800 × 0.035 = 448.
+- **Failures noted (not fixed):**
+  - No tool-call trace printed. Only the two Open-Meteo HTTP requests are visible, so the SQL and math calls can't be confirmed from the output.
+  - httpx `INFO` request logs from the server subprocess print to the operator's terminal (stderr), including full request URLs.
+  - The weather tool returns current conditions only, not today's forecast; the model flagged this itself ("current snapshot, not a forecast"), but the prompt asks about delays "today".
+- **Audit findings:** none yet — cross-model audit is M3.
+- **Escaped defects:** none yet.
+
