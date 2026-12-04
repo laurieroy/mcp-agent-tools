@@ -17,3 +17,7 @@
 
 **Design checkpoints:** I want a small responsibility/interface review before and after each implementation milestone so I learn why the design works, not just whether tests pass; M2 stays untouched for the audit.
 
+**M1 reuse:** took `scripts/seed_db.py` from `m2-scaffold-preserve` (`425de38`) as-is — it already meets the data spec. Rewriting the tests instead of copying them: the old ones import tools that don't exist yet, lock interfaces before my design checkpoint, and use idealized mocks instead of my captured fixtures.
+
+**Plan reorder:** milestones follow the spec's step order — baseline before any hand-written tool code, so M2 stays untouched and the audit has a real target; math moves from M1 to M4, hardening splits into M4 (tools) and M5 (client/loop), and math resource exhaustion is an M3 audit item.
+
