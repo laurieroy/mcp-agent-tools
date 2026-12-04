@@ -51,8 +51,11 @@ async def run_agent(
         )
         messages.append({"role": "assistant", "content": response.content})
 
-        if response.stop_reason != "tool_use":
+        if response.stop_reason == "end_turn":
             answer = "".join(b.text for b in response.content if b.type == "text")
+            return AgentResult(answer, messages, turn)
+        if response.stop_reason != "tool_use":
+            answer = f"Incomplete answer: the model stopped early ({response.stop_reason})."
             return AgentResult(answer, messages, turn)
 
         tool_results = []

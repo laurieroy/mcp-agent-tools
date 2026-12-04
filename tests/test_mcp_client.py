@@ -26,10 +26,10 @@ def tool_use_message(tool_id: str, name: str, tool_input: dict) -> Message:
     return Message.model_validate(data)
 
 
-def final_message(text: str) -> Message:
+def final_message(text: str, stop_reason: str = "end_turn") -> Message:
     data = copy.deepcopy(TOOL_USE_FIXTURE)
     data["content"] = [{"type": "text", "text": text}]
-    data["stop_reason"] = "end_turn"
+    data["stop_reason"] = stop_reason
     return Message.model_validate(data)
 
 
@@ -119,3 +119,14 @@ async def test_raising_tool_returns_safe_error_string(monkeypatch):
     tool_result = result.messages[2]["content"][0]
     assert tool_result["tool_use_id"] == "toolu_boom"
     assert tool_result["content"] == "Error calling tool query_database: Tool unavailable."
+
+
+async def test_truncated_response_is_not_a_final_answer():
+    llm = FakeLLM([final_message("Stock is sufficient and insurance is", "max_tokens")])
+
+    async with MCPClient() as client:
+        result = await run_agent("Summarize order 4492", client, llm, "test-model")
+
+    assert llm.calls == 1
+    assert result.turns == 1
+    assert result.answer == "Incomplete answer: the model stopped early (max_tokens)."
