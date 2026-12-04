@@ -28,3 +28,5 @@
 **M5 schema check:** Test 4 validates tool schemas with `jsonschema`, added as an explicit dev dependency rather than relying on it arriving transitively via `mcp`.
 
 **M5 message growth:** no client-side output cap — the M4 server caps plus `max_turns=5` already bound growth; a second cap would duplicate the rule. Any future unbounded tool owns its own cap server-side.
+
+**M5 real-input gap:** probed the `max_tokens` path against the real LLM with a long-output prompt (no code change needed); accepted the client transport-exception path as test-only — a real trigger needs fault-injection code, out of M5 scope, and server-side error strings were already probed for real in M4.

@@ -173,3 +173,28 @@
 - **Bug 4 (exception leaks):** baseline included raw `str(exc)` in server tool results, which could expose local paths and request details. Fix: fixed error categories and regression cases with synthetic paths. Fix commit: `749e936`.
 - **QA:** user ran `uv run pytest -v` on the M4 branch: 29 passed in 0.44s. Test coverage committed as `8083a33`. Source safety grep returned no matches in the agent's check; user to repeat the milestone QA grep before merge. Pytest emitted a non-failing `pytest-asyncio` default fixture loop scope deprecation warning.
 - **Escaped defects:** none found after user-run M4 tests; revisit if later milestones reveal any.
+
+## M5 client + loop — 2026-12-04
+
+- **Model used:** Fusion (Claude Opus 5.5 Medium + SWE-2 Medium) — self-reported.
+- **Prompt:** "Implement m5 in week7_work_plan.md" (local link target redacted). Design checkpoint answered: `AgentResult` return type, `jsonschema` as explicit dev dep, no client-side output cap (logged in `DECISIONS.md`).
+- **Before:** M3 findings 4 (client side) and 5 open; `run_agent` returned a bare string, so turns and message history were not observable.
+- **After:** `run_agent` returns `AgentResult(answer, messages, turns)`; `MCPClient.call_tool` returns a fixed `Tool unavailable.` category on transport exceptions; only `end_turn` is treated as a final answer — any other non-`tool_use` stop returns an explicit incomplete-answer message.
+- **Tests:** Test 4 (discovery over real stdio subprocess, schemas checked with `Draft202012Validator`) and the `max_turns` test passed on first run — characterization of baseline behavior, not red→green. Test 5 failed red (`AttributeError: 'str' object has no attribute 'answer'`) until `AgentResult` was added. Fake LLM responses are built from `tests/fixtures/anthropic_tool_use_response.json`; the `end_turn` text response is derived from that fixture since none was captured.
+- **Test-design note:** Test 5 uses `12800 * 35 / 1000` rather than `12800 * 0.035`, which evaluates to `448.00000000000006` in floating point.
+- **Bug 5 (client exception leak, M3 finding 4):** evidence — red test output `Error calling tool query_database: Connection lost: /Users/someone/secret/enterprise_ops.db` (synthetic path). Root cause: `call_tool` interpolated `str(exc)` into the tool result. Fix: fixed error category, no exception text. Fix commit: `6b9e11a`.
+- **Bug 6 (truncated response as final answer, M3 finding 5):** evidence — red test returned `Stock is sufficient and insurance is` for a `max_tokens` stop. Root cause: loop treated every `stop_reason != "tool_use"` as completion. Fix: `end_turn` only; others return `Incomplete answer: the model stopped early (<reason>).` Fix commit: `e45cf9c`.
+- **Real input (§3 Seattle prompt), 2026-12-04:** exit 0. Stock sufficient (500 vs 100, 400 spare); mainly clear, 0.0 mm precipitation, 8.5 °C, 1.5 km/h wind; insurance $448.00 on $12,800.00; order pending. Figures match the seeded DB.
+- **Real input (Bug 6 path):** prompt "Without using any tools, write out every integer from 1 to 2000 in English words, one per line." against the real LLM returned `Incomplete answer: the model stopped early (max_tokens).` — no code change needed to trigger it.
+- **Accepted gap (Bug 5 path):** not run against real input — triggering a real `session.call_tool` exception needs a mid-call server crash or broken pipe (fault-injection code, out of M5 scope). The test injects only the exception; the server subprocess and stdio session are real. Server-side error strings were probed with real input in M4.
+- **Observed, not fixed (carried from M2):** no tool-call trace in CLI output, so SQL and math dispatch are inferred from correct figures, not shown; httpx `INFO` request logs from the server subprocess still print to the terminal.
+- **QA:** user ran `uv run pytest -v`: 34 passed in 3.17s. Non-failing `pytest-asyncio` loop-scope deprecation warning persists.
+- **Escaped defects:** none found yet.
+
+## M4 escaped defect: weather fixture timezone mismatch — 2026-12-04
+
+- **Bug (wrong output / mock fidelity):** the live weather tool reports time in GMT, but the Test 2 fixture is in local Seattle time.
+- **Evidence:** M5 §3 real run returned weather "as of 23:15" while the local run time was 15:25 (PST = GMT-8). The live request URL had no `timezone` parameter. `tests/fixtures/open_meteo_forecast_seattle.json` has `"timezone": "America/Los_Angeles"`, `"timezone_abbreviation": "GMT-8"`, `"utc_offset_seconds": -28800`.
+- **Root cause:** the fixture was captured with a timezone parameter that `weather_tool.py` never sends (its forecast `params` omit `timezone`, so Open-Meteo defaults to GMT). Test 2's `MockTransport` returns the fixture regardless of request params, so the mismatch passed.
+- **Fix:** pending. Fix commit: `<hash>`.
+- **Escaped defects:** this entry — M4 defect found during M5's real-input run.

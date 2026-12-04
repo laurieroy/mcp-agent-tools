@@ -118,10 +118,10 @@ against the real tools.
 **Why:** orchestration (20 pts). Seams: discovery over a real stdio server
 subprocess; the agent loop with the LLM replaced by a fake built from the
 captured Anthropic fixture.
-- [ ] Test 4: discovery returns all 3 tools with valid JSON schemas
-- [ ] Test 5: SQL → math chain ends on an assistant message within 3 turns
-- [ ] Loop stops at `max_turns`; a raising tool comes back as an error string
-- [ ] Client/loop audit findings fixed, one commit each
+- [x] Test 4: discovery returns all 3 tools with valid JSON schemas
+- [x] Test 5: SQL → math chain ends on an assistant message within 3 turns
+- [x] Loop stops at `max_turns`; a raising tool comes back as an error string
+- [x] Client/loop audit findings fixed, one commit each
 
 **Real input:** §3 three-tool prompt against the real server, LLM, and
 weather API; outcome logged.
