@@ -22,3 +22,11 @@
 **Plan reorder:** milestones follow the spec's step order — baseline before any hand-written tool code, so M2 stays untouched and the audit has a real target; math moves from M1 to M4, hardening splits into M4 (tools) and M5 (client/loop), and math resource exhaustion is an M3 audit item.
 
 **M4 SQL scope:** reject CTEs and require a top-level `SELECT` rather than parsing `WITH` forms — keeps the read-only contract simple and unambiguous.
+
+**M5 loop result:** `run_agent` returns an `AgentResult(answer, messages, turns)` dataclass — Test 5 needs messages and turn count, and the M6 timeline reuses it.
+
+**M5 schema check:** Test 4 validates tool schemas with `jsonschema`, added as an explicit dev dependency rather than relying on it arriving transitively via `mcp`.
+
+**M5 message growth:** no client-side output cap — the M4 server caps plus `max_turns=5` already bound growth; a second cap would duplicate the rule. Any future unbounded tool owns its own cap server-side.
+
+**M5 real-input gap:** probed the `max_tokens` path against the real LLM with a long-output prompt (no code change needed); accepted the client transport-exception path as test-only — a real trigger needs fault-injection code, out of M5 scope, and server-side error strings were already probed for real in M4.

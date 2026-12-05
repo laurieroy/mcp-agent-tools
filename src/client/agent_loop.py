@@ -6,6 +6,7 @@ Run: uv run python -m src.client.agent_loop "your question"
 import asyncio
 import os
 import sys
+from dataclasses import dataclass
 from typing import Any
 
 from anthropic import AsyncAnthropic
@@ -20,18 +21,27 @@ SYSTEM_PROMPT = (
 )
 
 
+@dataclass
+class AgentResult:
+    """Final answer plus the full message history and number of LLM turns used."""
+
+    answer: str
+    messages: list[dict[str, Any]]
+    turns: int
+
+
 async def run_agent(
     prompt: str,
     client: MCPClient,
     llm: AsyncAnthropic,
     model: str,
     max_turns: int = 5,
-) -> str:
+) -> AgentResult:
     """Run the tool-calling loop until the model gives a final answer or max_turns is hit."""
     tools = await client.list_tools()
     messages: list[dict[str, Any]] = [{"role": "user", "content": prompt}]
 
-    for _ in range(max_turns):
+    for turn in range(1, max_turns + 1):
         response = await llm.messages.create(
             model=model,
             max_tokens=1024,
@@ -41,8 +51,12 @@ async def run_agent(
         )
         messages.append({"role": "assistant", "content": response.content})
 
+        if response.stop_reason == "end_turn":
+            answer = "".join(b.text for b in response.content if b.type == "text")
+            return AgentResult(answer, messages, turn)
         if response.stop_reason != "tool_use":
-            return "".join(b.text for b in response.content if b.type == "text")
+            answer = f"Incomplete answer: the model stopped early ({response.stop_reason})."
+            return AgentResult(answer, messages, turn)
 
         tool_results = []
         for block in response.content:
@@ -54,7 +68,11 @@ async def run_agent(
             )
         messages.append({"role": "user", "content": tool_results})
 
-    return f"Stopped after reaching max_turns={max_turns} without a final answer."
+    return AgentResult(
+        f"Stopped after reaching max_turns={max_turns} without a final answer.",
+        messages,
+        max_turns,
+    )
 
 
 async def main(prompt: str) -> None:
@@ -64,8 +82,8 @@ async def main(prompt: str) -> None:
     max_turns = int(os.environ.get("AGENT_MAX_TURNS", "5"))
     llm = AsyncAnthropic()
     async with MCPClient() as client:
-        answer = await run_agent(prompt, client, llm, model, max_turns)
-    print(answer)
+        result = await run_agent(prompt, client, llm, model, max_turns)
+    print(result.answer)
 
 
 if __name__ == "__main__":
