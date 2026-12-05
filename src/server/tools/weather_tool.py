@@ -52,6 +52,7 @@ async def get_current_weather(city: str) -> str:
                 "latitude": place["latitude"],
                 "longitude": place["longitude"],
                 "current": "temperature_2m,precipitation,weather_code,wind_speed_10m",
+                "timezone": "auto",
             },
         )
         forecast.raise_for_status()

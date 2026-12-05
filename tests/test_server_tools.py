@@ -53,6 +53,7 @@ async def test_weather_api_integration(monkeypatch):
     assert len(requests) == 2
     assert requests[0].url.params["name"] == "Seattle"
     assert requests[1].url.params["latitude"] == "47.60621"
+    assert requests[1].url.params["timezone"] == "auto"
     assert result == {
         "city": "Seattle",
         "country": "US",

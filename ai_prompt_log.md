@@ -196,7 +196,8 @@
 - **Bug (wrong output / mock fidelity):** the live weather tool reports time in GMT, but the Test 2 fixture is in local Seattle time.
 - **Evidence:** M5 §3 real run returned weather "as of 23:15" while the local run time was 15:25 (PST = GMT-8). The live request URL had no `timezone` parameter. `tests/fixtures/open_meteo_forecast_seattle.json` has `"timezone": "America/Los_Angeles"`, `"timezone_abbreviation": "GMT-8"`, `"utc_offset_seconds": -28800`.
 - **Root cause:** the fixture was captured with a timezone parameter that `weather_tool.py` never sends (its forecast `params` omit `timezone`, so Open-Meteo defaults to GMT). Test 2's `MockTransport` returns the fixture regardless of request params, so the mismatch passed.
-- **Fix:** pending. Fix commit: `<hash>`.
+- **Fix:** forecast request now sends `timezone=auto`; Test 2 asserts the param (red: `KeyError: 'timezone'`, then green, 34 passed). Fix commit: `e42fa43`.
+- **Real input:** live Seattle call returned `"time": "2026-12-04T16:00"` at ~16:10 local (PST), vs. GMT `23:15` before the fix — local time confirmed.
 - **Escaped defects:** this entry — M4 defect found during M5's real-input run.
 
 ## M5 escaped defect: thinking not disabled on Haiku 5.5 — 2026-12-05
