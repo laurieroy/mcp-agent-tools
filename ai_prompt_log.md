@@ -237,3 +237,16 @@
 - **Real input:** recaptured with the new script → `200 tool_use`. Fixture diff: only `id`, tool-use `id`, and `usage` changed (e.g. `input_tokens` 380 → 379); shape unchanged.
 - **Fix commit:** `0c906d7`.
 - **Escaped defects:** this entry — M0 defect found by CodeRabbit review after M5's DoD.
+
+## M4 escaped defect: SQL queries had no time limit — 2026-12-05
+
+- **Model used:** Fusion (Claude Opus 5.5 Medium + SWE-2 Medium) — self-reported.
+- **Prompt:** CodeRabbit review question, pasted verbatim: "Does the repository's declared MCP SDK execute this synchronous tool on the event-loop thread? The changed wrapper calls `sqlite3` directly. For example, `SELECT count(*) FROM (WITH RECURSIVE t(x) AS (VALUES(1) UNION ALL SELECT x+1 FROM t WHERE x<1000000000) SELECT x FROM t)` passes validation and performs substantial work before returning one row. If dispatch runs inline, this call prevents unrelated MCP requests and cancellation messages from progressing."
+- **Audit of the CodeRabbit concern:** refuted — in `mcp` 2.3.0, sync tools run via `anyio.to_thread.run_sync` (`mcp/server/mcpserver/utilities/func_metadata.py:162-164`), so the event loop is not blocked.
+- **Bug (latent):** the audit exposed a real gap — `query_database` had no time limit, so a validated but expensive SELECT kept a worker thread busy until SQLite finished, even after the request was cancelled. Not triggered in a real run.
+- **Root cause:** M4 bounded output size (rows, bytes) but not execution time.
+- **Decision:** 1 s budget via `conn.set_progress_handler` (checked every 1000 SQLite instructions); SQLite's `interrupted` error becomes `ValueError("Query took too long.")`, other `OperationalError`s pass through. Logged in `DECISIONS.md`. Side note: the example's CTE nested in a subquery passes the top-level-`SELECT` check (Bug 3 rejects only top-level `WITH`); left as is — the time budget covers the runaway risk.
+- **Test (red→green):** `test_sql_aborts_long_running_query` sets `MAX_QUERY_SECONDS = 0` and runs a triple cross-join `count(*)` on `orders`, expecting `ValueError` matching `took too long`. Red: `AttributeError: ... has no attribute 'MAX_QUERY_SECONDS'`. Green: 46 passed.
+- **Accepted gap:** no real-input run with the default 1 s budget; covered by the zero-budget test only.
+- **Fix commit:** `db7e3f9`.
+- **Escaped defects:** this entry — M4 defect found by CodeRabbit review after M5's DoD.
