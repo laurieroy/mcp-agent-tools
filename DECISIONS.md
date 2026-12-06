@@ -42,3 +42,5 @@
 **M6 UI test:** add a Streamlit `AppTest` smoke test on top of the browser QA pass.
 
 **Empty `end_turn`:** return `Incomplete answer: the model returned an empty response.` instead of `""` — empty responses are rare (the loop already avoids the main documented cause, text after tool results), and this matches how I already handle truncated stops (Bug 6). No "Please continue" retry: it would spend a turn and still need this message as a fallback.
+
+**Capture script:** validate before writing — require `stop_reason="tool_use"` and a first `get_current_weather` block with a non-blank `city` (the loop tests read `content[0]`), else exit without replacing the fixture; the request sends `thinking: {"type": "disabled"}` to match `run_agent`.

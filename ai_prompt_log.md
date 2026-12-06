@@ -224,3 +224,16 @@
 - **Accepted gap:** no real-input run — an empty response can't be forced; covered by the fake-LLM test only (same as Bug 5).
 - **Fix commit:** `58987e1`.
 - **Escaped defects:** this entry — M5 defect found by CodeRabbit review after M5's DoD.
+
+## M0 escaped defect: capture script overwrote the fixture without validating it — 2026-12-05
+
+- **Model used:** Fusion (Claude Opus 5.5 Medium + SWE-2 Medium) — self-reported.
+- **Prompt:** CodeRabbit review comment, pasted verbatim: "Validate the tool-use response before replacing the fixture. If the API returns HTTP 200 with `stop_reason="max_tokens"` or no tool-use block, this write still replaces the existing fixture. The script then exits successfully."
+- **Bug (latent):** `scripts/capture_anthropic_fixture.py` checked only the HTTP status, so any 200 response (`max_tokens`, text-only, thinking-first) replaced the fixture and exited 0. The loop tests' `tool_use_message()` edits `content[0]`, so a bad recapture would break or silently distort them. Not triggered in a real run; git would also have shown the overwrite.
+- **Related mock-fidelity gap:** the capture request did not send `thinking: {"type": "disabled"}`, which `run_agent` now sends (`2a45324`).
+- **Root cause:** the script ran at import time with no response validation, so it was also untestable without a live call.
+- **Fix:** wrapped the script in `main()` (import-safe); added `request_body(model)` with thinking disabled, `validate_tool_use(data)` (requires `stop_reason="tool_use"` and a first `get_current_weather` block with a non-blank `city`), and `FIXTURE_PATH`; `main()` exits with `Fixture not replaced: <reason>` on failure. Decision logged in `DECISIONS.md`.
+- **Tests (red→green):** new `tests/test_capture_fixture.py`, 9 tests, no network or `.env` (HTTP and `load_dotenv` faked, temp fixture path). Red: 9 failed with `AttributeError` (`validate_tool_use`, `request_body`, `FIXTURE_PATH` missing). Green: 9 passed; full suite 45 passed.
+- **Real input:** recaptured with the new script → `200 tool_use`. Fixture diff: only `id`, tool-use `id`, and `usage` changed (e.g. `input_tokens` 380 → 379); shape unchanged.
+- **Fix commit:** `0c906d7`.
+- **Escaped defects:** this entry — M0 defect found by CodeRabbit review after M5's DoD.
