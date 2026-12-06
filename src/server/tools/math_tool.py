@@ -37,6 +37,7 @@ CONSTANTS = {"pi": math.pi, "e": math.e}
 MAX_ABS_VALUE = 1_000_000_000_000
 MAX_EXPRESSION_LENGTH = 512
 MAX_NODES = 100
+MAX_ROUND_DIGITS = 15
 
 
 def bounded(value: float) -> float:
@@ -99,6 +100,11 @@ class SafeEvaluator(ast.NodeVisitor):
             len(args) != 1 or not isinstance(args[0], int) or args[0] < 0 or args[0] > 14
         ):
             raise ValueError("Factorial argument exceeds safe limits.")
+        if node.func.id == "round" and (
+            len(args) not in (1, 2)
+            or (len(args) == 2 and (not isinstance(args[1], int) or abs(args[1]) > MAX_ROUND_DIGITS))
+        ):
+            raise ValueError("Round digits exceed safe limits.")
         try:
             return bounded(FUNCTIONS[node.func.id](*args))
         except (OverflowError, ZeroDivisionError) as exc:

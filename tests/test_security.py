@@ -78,7 +78,7 @@ def test_math_rejects_arbitrary_code(expression):
 
 @pytest.mark.parametrize(
     "expression",
-    ["9**9**9", "factorial(1000000)", "exp(1000000)", "1e309", "2**1000000"],
+    ["9**9**9", "factorial(1000000)", "exp(1000000)", "1e309", "2**1000000", "round(1, -1000)"],
 )
 def test_math_rejects_resource_exhaustion(expression):
     with pytest.raises(ValueError):
