@@ -46,6 +46,7 @@ async def run_agent(
             model=model,
             max_tokens=1024,
             system=SYSTEM_PROMPT,
+            thinking={"type": "disabled"},
             tools=tools,
             messages=messages,
         )

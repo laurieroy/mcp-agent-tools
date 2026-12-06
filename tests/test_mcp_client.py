@@ -39,10 +39,12 @@ class FakeLLM:
     def __init__(self, responses: list[Message]) -> None:
         self.messages = self
         self.calls = 0
+        self.requests: list[dict] = []
         self._responses = iter(responses)
 
     async def create(self, **kwargs) -> Message:
         self.calls += 1
+        self.requests.append(kwargs)
         return next(self._responses)
 
 
@@ -130,3 +132,15 @@ async def test_truncated_response_is_not_a_final_answer():
     assert llm.calls == 1
     assert result.turns == 1
     assert result.answer == "Incomplete answer: the model stopped early (max_tokens)."
+
+
+async def test_every_request_disables_thinking():
+    llm = FakeLLM([
+        tool_use_message("toolu_math", "calculate_expression", {"expression": "1 + 1"}),
+        final_message("2"),
+    ])
+
+    async with MCPClient() as client:
+        await run_agent("What is 1 + 1?", client, llm, "test-model")
+
+    assert [r.get("thinking") for r in llm.requests] == [{"type": "disabled"}] * 2

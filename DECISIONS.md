@@ -2,7 +2,7 @@
 
 **LLM:** Anthropic Claude, model name via `AGENT_MODEL` env var (never hard-coded). I already have an Anthropic key; the `openai` dep stays until the M7 cleanup pass.
 
-**Agent model:** Claude Haiku (`claude-haiku-5-5`), no extended thinking — fast and cheap for a 3-tool loop; the LLM fixture is captured without thinking blocks.
+**Agent model:** Claude Haiku (`claude-haiku-5-5`), thinking explicitly disabled (`thinking: {"type": "disabled"}`, valid at the default `medium` effort) — Haiku 5.5 thinks by default, so "no thinking" has to be requested; fast and cheap for a 3-tool loop, and nothing to replay between turns.
 
 **MCP transport:** stdio — the client spawns the server as a child process; no ports or extra process management for a local assignment.
 
@@ -30,3 +30,13 @@
 **M5 message growth:** no client-side output cap — the M4 server caps plus `max_turns=5` already bound growth; a second cap would duplicate the rule. Any future unbounded tool owns its own cap server-side.
 
 **M5 real-input gap:** probed the `max_tokens` path against the real LLM with a long-output prompt (no code change needed); accepted the client transport-exception path as test-only — a real trigger needs fault-injection code, out of M5 scope, and server-side error strings were already probed for real in M4.
+
+**Weather timezone fix:** send `timezone=auto` so live responses match the captured fixture, with Test 2 asserting the param; done as M6's first commit rather than reopening M4.
+
+**M6 timeline:** live — `run_agent` takes an `on_tool_call` callback so each tool step streams into the UI as it happens, matching the spec's "Live Tool Call Timeline".
+
+**M6 workbench:** run each probe both through the full agent (spec-faithful) and as a direct `call_tool` (deterministic — always exercises the security layer even if the model declines to call the tool).
+
+**M6 httpx logs:** keep the `INFO` request logs for now — useful visibility while building the UI.
+
+**M6 UI test:** add a Streamlit `AppTest` smoke test on top of the browser QA pass.

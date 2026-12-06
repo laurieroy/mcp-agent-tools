@@ -198,3 +198,16 @@
 - **Root cause:** the fixture was captured with a timezone parameter that `weather_tool.py` never sends (its forecast `params` omit `timezone`, so Open-Meteo defaults to GMT). Test 2's `MockTransport` returns the fixture regardless of request params, so the mismatch passed.
 - **Fix:** pending. Fix commit: `<hash>`.
 - **Escaped defects:** this entry — M4 defect found during M5's real-input run.
+
+## M5 escaped defect: thinking not disabled on Haiku 5.5 — 2026-12-05
+
+- **Model used:** Fusion (Claude Opus 5.5 Medium + SWE-2 Medium) — self-reported.
+- **Prompt:** CodeRabbit review question, pasted verbatim: "Does `run_agent` disable thinking for this model, or preserve its thinking blocks when it sends tool results? Haiku 5.5 enables adaptive thinking by default. Altering those blocks during replay can cause a 400 response and stop the tool chain."
+- **Bug (code contradicts a logged decision):** `DECISIONS.md` said "no extended thinking", but `run_agent` sent no `thinking` parameter. Haiku 5.5 runs adaptive thinking when `thinking` is omitted (Haiku 5.5 migration guide), so thinking was on.
+- **Audit of the CodeRabbit concern:** not a 400 risk in the current code — `run_agent` appends `response.content` unchanged and keeps `system`/`tools`/earlier turns append-only, so any thinking blocks would replay unmodified. The real issue was the decision/code mismatch.
+- **Why tests missed it:** the captured fixture has no thinking block (`"thinking_tokens": 0`) — the model chose not to think on that simple capture request — and `FakeLLM` did not record request kwargs, so nothing checked the request config.
+- **Decision:** disable thinking explicitly (`thinking: {"type": "disabled"}`). Effort docs: Haiku 5.5 defaults to `medium` effort, and `disabled` is valid at `high` or below. `DECISIONS.md` line 5 corrected.
+- **Test (red→green):** `FakeLLM` now records each request; `test_every_request_disables_thinking` asserts both turns of a two-turn run send `{"type": "disabled"}`. Red: `assert [None, None] == [{'type': 'disabled'}, {'type': 'disabled'}]`. Green after the fix: 35 passed.
+- **Real input:** `uv run python -m src.client.agent_loop "Insurance at 3.5% on order 4492?"` → exit 0, "$448.00" on $12,800.00 — the real API accepts `disabled` across a multi-tool run.
+- **Fix commit:** `2a45324`.
+- **Escaped defects:** this entry — M5 defect found by CodeRabbit review after M5's DoD.
