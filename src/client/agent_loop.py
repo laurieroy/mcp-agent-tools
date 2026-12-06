@@ -54,6 +54,8 @@ async def run_agent(
 
         if response.stop_reason == "end_turn":
             answer = "".join(b.text for b in response.content if b.type == "text")
+            if not answer.strip():
+                answer = "Incomplete answer: the model returned an empty response."
             return AgentResult(answer, messages, turn)
         if response.stop_reason != "tool_use":
             answer = f"Incomplete answer: the model stopped early ({response.stop_reason})."

@@ -211,3 +211,16 @@
 - **Real input:** `uv run python -m src.client.agent_loop "Insurance at 3.5% on order 4492?"` → exit 0, "$448.00" on $12,800.00 — the real API accepts `disabled` across a multi-tool run.
 - **Fix commit:** `2a45324`.
 - **Escaped defects:** this entry — M5 defect found by CodeRabbit review after M5's DoD.
+
+## M5 escaped defect: empty `end_turn` returned as a blank final answer — 2026-12-05
+
+- **Model used:** Fusion (Claude Opus 5.5 Medium + SWE-2 Medium) — self-reported.
+- **Prompt:** CodeRabbit review comment, pasted verbatim: "Do not return an empty response as a final answer. If the model returns `end_turn` with empty content, this returns `answer=""`. The CLI then prints only a newline. Anthropic documents that empty `end_turn` responses can occur, including after tool results."
+- **Bug (wrong output):** `run_agent` treated every `end_turn` as success and joined the text blocks; with no text it returned `answer=""`, a silent no-op instead of an answer or an explicit failure.
+- **Evidence:** red test `test_empty_end_turn_is_not_a_final_answer` (tool call, then `end_turn` with empty text) → `assert '' == 'Incomplete answer: the model returned an empty response.'`. Anthropic's stop-reasons page confirms empty `end_turn` responses ("exactly 2–3 tokens with no content"), "particularly after tool results". Not observed in a real run.
+- **Root cause:** the Bug 6 fix checked `stop_reason` but not the content of an `end_turn` response.
+- **Decision:** return `Incomplete answer: the model returned an empty response.` when the joined text is empty or whitespace; non-empty answers unchanged. Empty responses are rare — the loop already avoids the main documented cause (text after tool results) — and this matches Bug 6's handling. No "Please continue" retry (logged in `DECISIONS.md`).
+- **Test (red→green):** red as above; green after the fix: 36 passed.
+- **Accepted gap:** no real-input run — an empty response can't be forced; covered by the fake-LLM test only (same as Bug 5).
+- **Fix commit:** `58987e1`.
+- **Escaped defects:** this entry — M5 defect found by CodeRabbit review after M5's DoD.

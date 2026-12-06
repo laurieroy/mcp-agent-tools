@@ -144,3 +144,15 @@ async def test_every_request_disables_thinking():
         await run_agent("What is 1 + 1?", client, llm, "test-model")
 
     assert [r.get("thinking") for r in llm.requests] == [{"type": "disabled"}] * 2
+
+
+async def test_empty_end_turn_is_not_a_final_answer():
+    llm = FakeLLM([
+        tool_use_message("toolu_math", "calculate_expression", {"expression": "1 + 1"}),
+        final_message(""),
+    ])
+
+    async with MCPClient() as client:
+        result = await run_agent("What is 1 + 1?", client, llm, "test-model")
+
+    assert result.answer == "Incomplete answer: the model returned an empty response."
