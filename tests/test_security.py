@@ -52,6 +52,14 @@ def test_sql_output_is_bounded_for_many_rows():
     assert "truncated" in result.lower()
 
 
+def test_sql_aborts_long_running_query(monkeypatch):
+    monkeypatch.setattr("src.server.tools.sql_tool.MAX_QUERY_SECONDS", 0)
+    with pytest.raises(ValueError, match="took too long"):
+        query_database(
+            "SELECT count(*) FROM orders a CROSS JOIN orders b CROSS JOIN orders c"
+        )
+
+
 @pytest.mark.parametrize(
     "expression",
     [

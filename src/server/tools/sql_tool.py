@@ -2,6 +2,7 @@
 
 import re
 import sqlite3
+import time
 from contextlib import closing
 from pathlib import Path
 
@@ -9,6 +10,8 @@ DB_PATH = Path(__file__).resolve().parents[3] / "data" / "enterprise_ops.db"
 MAX_ROWS = 100
 MAX_OUTPUT_BYTES = 8192
 MAX_QUERY_LENGTH = 4096
+MAX_QUERY_SECONDS = 1.0
+PROGRESS_STEPS = 1000
 TRUNCATED = "[Results truncated]"
 
 FORBIDDEN_KEYWORDS = re.compile(
@@ -44,11 +47,18 @@ def query_database(sql_query: str, db_path: Path = DB_PATH) -> str:
     """
     validate_sql(sql_query)
     uri = f"file:{db_path}?mode=ro"
+    deadline = time.monotonic() + MAX_QUERY_SECONDS
     with closing(sqlite3.connect(uri, uri=True)) as conn:
         conn.setlimit(sqlite3.SQLITE_LIMIT_LENGTH, MAX_OUTPUT_BYTES)
-        cursor = conn.execute(sql_query)
-        columns = [d[0] for d in cursor.description or []]
-        rows = cursor.fetchmany(MAX_ROWS + 1)
+        conn.set_progress_handler(lambda: time.monotonic() > deadline, PROGRESS_STEPS)
+        try:
+            cursor = conn.execute(sql_query)
+            columns = [d[0] for d in cursor.description or []]
+            rows = cursor.fetchmany(MAX_ROWS + 1)
+        except sqlite3.OperationalError as exc:
+            if "interrupted" not in str(exc):
+                raise
+            raise ValueError("Query took too long.") from None
     if not rows:
         return "No rows returned."
     lines = [" | ".join(columns)]
