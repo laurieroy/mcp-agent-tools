@@ -250,3 +250,16 @@
 - **Accepted gap:** no real-input run with the default 1 s budget; covered by the zero-budget test only.
 - **Fix commit:** `db7e3f9`.
 - **Escaped defects:** this entry — M4 defect found by CodeRabbit review after M5's DoD.
+
+## M4 escaped defect: `round()` ndigits allowed math resource exhaustion — 2026-12-05
+
+- **Model used:** Fusion (Claude Opus 5.5 Medium + SWE-2 Medium) — self-reported.
+- **Prompt:** "Security core only, how do i use teh skill?" → `code-review` skill run against tag `baseline` (`cab628f`), diff limited to `src/server/tools/`, `src/server/mcp_server.py`, `src/client/mcp_client.py`, `src/client/agent_loop.py`; two parallel read-only passes (Standards vs AGENTS.md, Spec vs `docs/week7_assignment.md`).
+- **Bug (resource exhaustion):** Spec pass finding (c1) — `round(1, -999999999999)` passed every guard: both arguments are within `MAX_ABS_VALUE` (1e12) and `round` had no argument check. CPython's integer `round` with a large negative `ndigits` computes a huge power of ten, so the call hangs the tool's worker thread.
+- **Evidence:** `round(1, -10**7)` took 9.23 s in a real run (time grows faster than linearly with `|ndigits|`).
+- **Root cause:** Bug 1's fix bounded values and exponents but not function arguments whose cost depends on magnitude; only `factorial` got an argument guard.
+- **Fix:** `MAX_ROUND_DIGITS = 15`; `round` requires 1 or 2 arguments, and `ndigits` must be an `int` with `abs(ndigits) <= 15`, else `ValueError("Round digits exceed safe limits.")`. `round(x)` and `round(x, 2)` unchanged.
+- **Test (red→green):** added `"round(1, -1000)"` to `test_math_rejects_resource_exhaustion` (fast red: it returned `"0"` instantly). Red: `Failed: DID NOT RAISE ValueError`. Green: 47 passed.
+- **Other review findings (not fixed, user's call):** generic `ValueError` category limits model self-correction (side effect of Bug 4); bad SQL column/table reported as "Database unavailable"; smells (duplicated `try/except`, inline magic numbers, `bounded()` name). No hard AGENTS.md invariant violations.
+- **Fix commit:** `9ad4245`.
+- **Escaped defects:** this entry — M4 defect found by the code-review skill after M5's DoD.
