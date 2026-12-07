@@ -24,6 +24,7 @@ def request_body(model: str) -> dict:
                 },
             }
         ],
+        "tool_choice": {"type": "tool", "name": "get_current_weather"},
         "messages": [
             {"role": "user", "content": "What is the weather in Seattle right now?"}
         ],

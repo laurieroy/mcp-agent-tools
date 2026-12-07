@@ -50,6 +50,13 @@ def test_request_disables_thinking():
     assert capture.request_body("test-model")["thinking"] == {"type": "disabled"}
 
 
+def test_request_forces_weather_tool_call():
+    assert capture.request_body("test-model")["tool_choice"] == {
+        "type": "tool",
+        "name": "get_current_weather",
+    }
+
+
 def test_invalid_response_does_not_replace_fixture(monkeypatch, tmp_path):
     fixture = tmp_path / "fixture.json"
     fixture.write_text("original")
