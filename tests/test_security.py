@@ -62,6 +62,18 @@ def test_sql_aborts_long_running_query(monkeypatch):
 
 
 @pytest.mark.parametrize(
+    ("query", "detail"),
+    [
+        ("SELECT nope FROM orders", "no such column: nope"),
+        ("SELECT * FROM nope", "no such table: nope"),
+    ],
+)
+def test_sql_bad_names_are_input_errors(query, detail):
+    with pytest.raises(ToolInputError, match=detail):
+        query_database(query)
+
+
+@pytest.mark.parametrize(
     "expression",
     [
         "__import__('os').listdir('.')",

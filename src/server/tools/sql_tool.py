@@ -15,6 +15,14 @@ MAX_QUERY_LENGTH = 4096
 MAX_QUERY_SECONDS = 1.0
 PROGRESS_STEPS = 1000
 TRUNCATED = "[Results truncated]"
+SQL_INPUT_ERRORS = (
+    "no such table:",
+    "no such column:",
+    "no such function:",
+    "ambiguous column name:",
+    "near ",
+    "incomplete input",
+)
 
 FORBIDDEN_KEYWORDS = re.compile(
     r"\b(DROP|DELETE|UPDATE|INSERT|ALTER|TRUNCATE|ATTACH|DETACH|CREATE|REPLACE|PRAGMA|VACUUM)\b",
@@ -58,9 +66,11 @@ def query_database(sql_query: str, db_path: Path = DB_PATH) -> str:
             columns = [d[0] for d in cursor.description or []]
             rows = cursor.fetchmany(MAX_ROWS + 1)
         except sqlite3.OperationalError as exc:
-            if "interrupted" not in str(exc):
-                raise
-            raise ToolInputError("Query took too long.") from None
+            if "interrupted" in str(exc):
+                raise ToolInputError("Query took too long.") from None
+            if str(exc).startswith(SQL_INPUT_ERRORS):
+                raise ToolInputError(f"SQL error: {exc}") from None
+            raise
     if not rows:
         return "No rows returned."
     lines = [" | ".join(columns)]
