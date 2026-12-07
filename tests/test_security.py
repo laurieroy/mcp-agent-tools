@@ -121,6 +121,16 @@ def test_math_rejects_resource_exhaustion(expression):
         calculate_expression(expression)
 
 
+@pytest.mark.parametrize(
+    ("expression", "name"),
+    [("sqrt()", "sqrt"), ("sqrt(1, 2)", "sqrt"), ("log(1, 2, 3)", "log")],
+)
+def test_math_wrong_argument_count_is_input_error(expression, name):
+    with pytest.raises(ToolInputError, match=f"Invalid arguments for {name}"):
+        calculate_expression(expression)
+    assert calculate_expression("sqrt(9)") == "3.0"
+
+
 def test_math_still_supports_small_functions():
     assert calculate_expression("factorial(5) + sqrt(9)") == "123.0"
 
