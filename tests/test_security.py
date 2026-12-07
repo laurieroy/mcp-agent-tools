@@ -22,6 +22,8 @@ from src.server.tools.sql_tool import query_database
         "WITH selected AS (SELECT id FROM orders) VALUES (1)",
         "WITH selected AS (SELECT id FROM orders) SELECT * FROM selected",
         "SELECT 1;;",
+        "SELECT 'x'; DROP TABLE inventory",
+        "SELECT 'unterminated; DROP TABLE inventory",
     ],
 )
 def test_sql_rejects_non_select_and_stacked_queries(query):
@@ -31,6 +33,19 @@ def test_sql_rejects_non_select_and_stacked_queries(query):
         "SELECT quantity FROM inventory WHERE sku = 'SKU-90210' "
         "AND warehouse_city = 'Seattle'"
     ).splitlines()[-1] == "500"
+
+
+@pytest.mark.parametrize(
+    ("query", "value"),
+    [
+        ("SELECT 'update' AS v", "update"),
+        ("SELECT 'a;b' AS v", "a;b"),
+        ("SELECT '-- not a comment' AS v", "-- not a comment"),
+        ("SELECT 'it''s DROP' AS v", "it's DROP"),
+    ],
+)
+def test_sql_allows_keywords_inside_string_literals(query, value):
+    assert query_database(query).splitlines() == ["v", value]
 
 
 def test_sql_enforces_read_only_even_if_validation_is_bypassed(monkeypatch, tmp_path):

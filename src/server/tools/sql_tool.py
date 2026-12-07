@@ -28,6 +28,7 @@ FORBIDDEN_KEYWORDS = re.compile(
     r"\b(DROP|DELETE|UPDATE|INSERT|ALTER|TRUNCATE|ATTACH|DETACH|CREATE|REPLACE|PRAGMA|VACUUM)\b",
     re.IGNORECASE,
 )
+STRING_LITERAL = re.compile(r"'(?:[^']|'')*'")
 
 
 def validate_sql(sql_query: str) -> None:
@@ -39,6 +40,7 @@ def validate_sql(sql_query: str) -> None:
         query = query[:-1].strip()
     if not query:
         raise ToolInputError("Query is empty.")
+    query = STRING_LITERAL.sub("''", query)
     if ";" in query:
         raise ToolInputError("Multiple statements are not allowed.")
     if "--" in query or "/*" in query:
