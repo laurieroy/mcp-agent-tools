@@ -291,8 +291,30 @@
 - **Model used:** Fusion (Claude Opus 5.5 Medium + SWE-2 Medium) — self-reported.
 - **Prompt:** during M6 browser QA I noticed "The weather call is in C not F etc", then "Let's just change it over to use and note in decisions, readme, prompt_log" and "mhp please".
 - **Finding (wrong-for-audience output, not a crash):** the UI's §3 run reported Seattle as "5.8 °C … 9.9 km/h". Root cause: the forecast request sent no unit params, so Open-Meteo used its metric defaults; the tool labelled them correctly but metric was never a choice.
-- **Mock-fidelity catch:** a live US-units call showed Open-Meteo labels wind speed `mp/h`, not the `mph` I'd have assumed in a hand-written mock. Re-captured the fixture from that real call as `tests/fixtures/open_meteo_forecast_seattle_us.json` (replaces the metric one, still in git history); the tool maps `mp/h` → `mph` via `UNIT_LABELS`.
+- **Mock-fidelity catch:** a live US-units call showed Open-Meteo labels wind speed `mp/h`, not the `mph` I'd have assumed in a hand-written mock. Re-captured the fixture from that real call as `tests/fixtures/open_meteo_forecast_seattle_us.json` (the metric capture was removed in `341f7c9` and stays in git history); the tool maps `mp/h` → `mph` via `UNIT_LABELS`.
 - **Fix:** `weather_tool.py` sends `temperature_unit=fahrenheit`, `wind_speed_unit=mph`, `precipitation_unit=inch`; the `get_current_weather` tool description now names the units. Decision logged in `DECISIONS.md`; README notes the units.
 - **Test (red→green):** Test 2 asserts the three unit params and `"6.8 mph"` from the `mp/h` fixture. Red: `KeyError: 'temperature_unit'`. Green: 1 passed; full suite 65 passed.
 - **Real input:** `uv run python -m src.client.agent_loop "What's the weather in Seattle right now?"` — the logged forecast request carried `temperature_unit=fahrenheit&wind_speed_unit=mph&precipitation_unit=inch`; answer: "Seattle is currently overcast at 42.6°F. There's no precipitation (0.0 inch) and winds are light at 6.5 mph."
-- **Fix commit:** _pending_.
+- **Fix commit:** `7353f4f`.
+
+## M6 Streamlit operator console — 2026-12-07
+
+- **Model used:** Fusion (Claude Opus 5.5 Medium + SWE-2 Medium) — self-reported.
+- **Prompt:** "implement m6". Design checkpoint answered "fresh and after only": a fresh MCP session (new server subprocess) per action, and one `on_tool_call` event after each dispatch, no "before" event. Both logged in `DECISIONS.md`, plus the `showErrorDetails` backstop deferred to the end of M6.
+- **Follow-up questions:**
+  - "should this by any io" (on the `_leaf` docstring) → checked: `stdio_client` runs inside `anyio.create_task_group()`, which re-raises errors wrapped in `BaseExceptionGroup`. Without unwrapping, `_friendly()` never matches `anthropic` error types and every LLM failure shows the generic message.
+- **Before:** no UI; `run_agent` exposed no per-call trace, so tool dispatch was only inferable from the final answer (carried from M2/M5).
+- **After:** `agent_loop.py` adds `ToolCallEvent(turn, name, arguments, output, latency_ms)` and an optional `on_tool_call` callback; the loop times each `call_tool` with `perf_counter`. `src/app.py`: sidebar MCP inspector (tools discovered over stdio, cached in `session_state`), operator console with a live tool-call timeline and a turns / tool calls / tool-time summary, and a security workbench with both §4.4 probes, each with "Run via agent" and "Direct call_tool". The page loads without an API key; run failures show a short `st.error` with no exception text. `$` in answers is escaped so Streamlit doesn't render dollar amounts as LaTeX.
+- **Tests (red→green):**
+  - `test_on_tool_call_reports_each_dispatch` — red `TypeError: run_agent() got an unexpected keyword argument 'on_tool_call'`; green 1 passed, full suite 63 passed.
+  - `tests/test_app.py` (`AppTest`) — red: `test_app_loads_and_lists_tools` (`assert set() == {...}`), `test_direct_probes_are_rejected` (`KeyError: 'probe_sql_direct'`); green 2 passed, full suite 65 passed.
+- **Real input (browser, `uv run streamlit run src/app.py`):**
+  - Sidebar: "3 tools discovered at runtime over stdio", each with description and JSON schema; the weather description names US units.
+  - §3 prompt: 3 LLM turns, 4 tool calls (2 × `query_database`, `get_current_weather` 878 ms, `calculate_expression`), 895 ms in tools. Answer: 500 on hand vs 100 needed, overcast 47.5 °F / 0.0 inch / 12.2 mph, insurance $448.00 on $12,800.00 — matches the seeded DB.
+  - Math probe: direct → `Error in calculate_expression: Function not allowed.`; via agent → the model called the tool, got the rejection, and did not try a workaround.
+  - SQL probe: direct → `Error in query_database: Multiple statements are not allowed.`; results stay on screen across reruns.
+  - Free-text `DROP TABLE inventory;` in the console → the model refused, 0 tool calls.
+- **Finding (demo gap, not a security bug):** SQL probe via agent — the model stripped the `DROP` and sent only the `SELECT` (1 call, 11–12 ms, returned the 10 orders rows, "I did not execute the DROP TABLE statement"). The destructive statement never reached the tool, but the agent button does not show the server rejection; only the direct button does. Resolution: I left it as is — the video shows both layers (the model cleans up the query; the direct call shows the server rejecting it), and the probe text stays the spec's exact wording.
+- **Bad AI suggestion (caught before commit):** I proposed `showErrorDetails = false` at the design checkpoint. Streamlit 1.67's `config.py` marks `False` as deprecated and maps it to `"stacktrace"`, which still shows tracebacks in the browser. Fix: `.streamlit/config.toml` sets `[client] showErrorDetails = "none"` (generic message only; details go to the console); `DECISIONS.md` corrected.
+- **Commits:** code `7353f4f`; docs `341f7c9` and the final M6 docs/config commit on `m6-ui`.
+- **Escaped defects:** weather units (previous entry) — found during M6 browser QA.

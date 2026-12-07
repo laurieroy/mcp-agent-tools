@@ -44,7 +44,7 @@ Done when:
 | M3 | Cross-model audit (review only) | §4.3 | m3-audit | ☑ |
 | M4 | Server tools: fixes + Tests 1, 2, 3, 6, 7 | §4.3, §4.5 | m4-tools | ☑ |
 | M5 | Client + loop: fixes + Tests 4, 5 | §4.3, §4.5 | m5-client | ☑ |
-| M6 | Web UI | §4.4 | m6-ui | ☐ |
+| M6 | Web UI | §4.4 | m6-ui | ☑ |
 | M7 | Docker packaging (Option A) | §4.6 | m7-docker | ☐ |
 | M8 | README, video, submission | §5–§7 | m8-submission | ☐ |
 
@@ -129,11 +129,11 @@ weather API; outcome logged.
 ## M6: Web UI (Streamlit)
 **Why:** §4 Step 4 + demo surface. The UI collects input and displays events;
 orchestration stays in the loop.
-- [ ] Chat console
-- [ ] Inspector: discovered tools + schemas
-- [ ] Timeline: tool + args → dispatch → raw return; iteration count, latency
-- [ ] Workbench: both §4.4 probes, rejected live, app stays up
-- [ ] Errors shown friendly; no stack traces in the UI
+- [x] Chat console
+- [x] Inspector: discovered tools + schemas
+- [x] Timeline: tool + args → dispatch → raw return; iteration count, latency
+- [x] Workbench: both §4.4 probes, rejected live, app stays up
+- [x] Errors shown friendly; no stack traces in the UI
 
 **Done when:** the demo script runs from the browser with no terminal, and a
 browser QA pass is done.

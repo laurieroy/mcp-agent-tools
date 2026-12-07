@@ -65,7 +65,7 @@
 
 **M6 callback timing:** `on_tool_call` fires once, after each dispatch, with args + output + latency — a "before" event would only feed a spinner for sub-second tools.
 
-**M6 error backstop:** add `.streamlit/config.toml` with `showErrorDetails = false` at the end of M6, so traces stay visible while developing.
+**M6 error backstop:** add `.streamlit/config.toml` with `showErrorDetails = "none"` at the end of M6 (`false` is deprecated and still shows tracebacks), so traces stay visible while developing.
 
 **Weather units:** US customary (°F, mph, inch) via Open-Meteo's unit params instead of its metric defaults — the demo is a Seattle ops console; the API labels wind `mp/h`, which the tool normalizes to `mph`. No units toggle: it would need a server env var or a schema change, beyond M6. Fixture re-captured live as `open_meteo_forecast_seattle_us.json`.
 
@@ -73,4 +73,4 @@
 
 **Capture tool_choice:** force `get_current_weather` in the capture request so capture is reliable; the fixture shape is the same as an `auto` tool call, so mock fidelity is unchanged.
 
-**Metric fixture:** I kept `open_meteo_forecast_seattle_metric.json` as an unused reference capture in case I add a units toggle later for international users; tests use only `_us.json`. This is the previous version of the fixture before I switched to US units, and will be preserved in git history, for reference. commit `86a3f68`
+**Metric fixture:** I kept `open_meteo_forecast_seattle_metric.json` as an unused reference capture in case I add a units toggle later for international users; tests use only `_us.json`. This is the previous version of the fixture before I switched to US units, and will be preserved in git history, for reference. commit `86a3f68` Updated to US units: commit `7353f4f5` Removed metric fixture: commit `341f7c9b1` 
