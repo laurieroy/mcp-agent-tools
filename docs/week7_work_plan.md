@@ -39,11 +39,11 @@ Done when:
 | # | Milestone | Spec | Branch | Status |
 |---|---|---|---|---|
 | M0 | Setup + decisions | §4.1 | main | ☑ |
-| M1 | Seed data | §4.1 | m1-data | ☐ |
-| M2 | Untouched AI baseline | §4.2 | m2-baseline | ☐ |
-| M3 | Cross-model audit (review only) | §4.3 | m3-audit | ☐ |
-| M4 | Server tools: fixes + Tests 1, 2, 3, 6, 7 | §4.3, §4.5 | m4-tools | ☐ |
-| M5 | Client + loop: fixes + Tests 4, 5 | §4.3, §4.5 | m5-loop | ☐ |
+| M1 | Seed data | §4.1 | m1-data | ☑ |
+| M2 | Untouched AI baseline | §4.2 | m2-baseline | ☑ |
+| M3 | Cross-model audit (review only) | §4.3 | m3-audit | ☑ |
+| M4 | Server tools: fixes + Tests 1, 2, 3, 6, 7 | §4.3, §4.5 | m4-tools | ☑ |
+| M5 | Client + loop: fixes + Tests 4, 5 | §4.3, §4.5 | m5-client | ☑ |
 | M6 | Web UI | §4.4 | m6-ui | ☐ |
 | M7 | Docker packaging (Option A) | §4.6 | m7-docker | ☐ |
 | M8 | README, video, submission | §5–§7 | m8-submission | ☐ |
@@ -88,16 +88,16 @@ self-correction, no tests.
 and model than M2; if impossible, log it and downgrade confidence.
 **Agent:** audit the baseline against §4 Step 3 plus the AGENTS.md security
 invariants. Find and explain; edit nothing.
-- [ ] SQL: substring checks, `/**/` comments, stacked `;`, writable
+- [x] SQL: substring checks, `/**/` comments, stacked `;`, writable
       functions, `ATTACH`; is `mode=ro` actually applied?
-- [ ] Math: `eval`/`exec`/`numexpr`; whitelist gaps (`Name`/`Attribute`/
+- [x] Math: `eval`/`exec`/`numexpr`; whitelist gaps (`Name`/`Attribute`/
       `Call` targets); resource exhaustion (`9**9**9`, huge `factorial`)
-- [ ] Weather: timeout, geocode-miss handling, raw payload leaking through
-- [ ] Schema mapping: MCP `inputSchema` → Anthropic tool format
-- [ ] Loop: `max_turns` enforced; tool exceptions returned to the model;
+- [x] Weather: timeout, geocode-miss handling, raw payload leaking through
+- [x] Schema mapping: MCP `inputSchema` → Anthropic tool format
+- [x] Loop: `max_turns` enforced; tool exceptions returned to the model;
       `tool_use_id` reconciliation; unbounded message growth
-- [ ] Leaks: hard-coded keys/models, stack traces, filesystem paths
-- [ ] Design: misplaced responsibilities, duplicated rules
+- [x] Leaks: hard-coded keys/models, stack traces, filesystem paths
+- [x] Design: misplaced responsibilities, duplicated rules
 
 **Done when:** each finding has file/line, severity, one-line root cause,
 and a verdict (fix in M4 / fix in M5 / accept + why). ≥2 to fix; aim for 4.

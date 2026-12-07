@@ -46,3 +46,11 @@
 **Capture script:** validate before writing — require `stop_reason="tool_use"` and a first `get_current_weather` block with a non-blank `city` (the loop tests read `content[0]`), else exit without replacing the fixture; the request sends `thinking: {"type": "disabled"}` to match `run_agent`.
 
 **SQL time budget:** abort any query running longer than 1 s (`set_progress_handler`) — sync tools run on a worker thread, so a runaway query doesn't block the event loop, but it keeps running after cancellation; normal queries here take milliseconds.
+
+**Tool input errors:** a `ToolInputError(ValueError)` carries messages we wrote ourselves, and its text goes to the model as-is so it can self-correct; any other exception keeps a generic category, so library text never leaks.
+
+**SQL error detail:** allowlisted SQLite messages (no such table/column/function, ambiguous column, `near …` syntax, incomplete input) become `SQL error: <msg>` — they only echo the model's own query; every other database error stays "Database unavailable".
+
+**Tool catch-all:** one `safe_tool` decorator owns the "tool failure never crashes the loop" rule; its catch-all is intentional, so ruff BLE001 is suppressed there with a `noqa` and a reason rather than in config.
+
+**Math naming:** `bounded()` → `within_limits()`, and the inline 100 / 14 limits become `MAX_EXPONENT` / `MAX_FACTORIAL_ARG` alongside the other limits.
