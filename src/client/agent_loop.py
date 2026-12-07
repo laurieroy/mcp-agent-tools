@@ -19,6 +19,8 @@ SYSTEM_PROMPT = (
     "for database lookups, live weather, and all arithmetic. Never guess numbers. "
     "When you have the information you need, give a concise operational summary."
 )
+MAX_TOKENS = 1024
+DEFAULT_MAX_TURNS = 5
 
 
 @dataclass
@@ -35,7 +37,7 @@ async def run_agent(
     client: MCPClient,
     llm: AsyncAnthropic,
     model: str,
-    max_turns: int = 5,
+    max_turns: int = DEFAULT_MAX_TURNS,
 ) -> AgentResult:
     """Run the tool-calling loop until the model gives a final answer or max_turns is hit."""
     tools = await client.list_tools()
@@ -44,7 +46,7 @@ async def run_agent(
     for turn in range(1, max_turns + 1):
         response = await llm.messages.create(
             model=model,
-            max_tokens=1024,
+            max_tokens=MAX_TOKENS,
             system=SYSTEM_PROMPT,
             thinking={"type": "disabled"},
             tools=tools,
@@ -82,7 +84,7 @@ async def main(prompt: str) -> None:
     """CLI entry point: connect to the server and run one prompt."""
     load_dotenv()
     model = os.environ["AGENT_MODEL"]
-    max_turns = int(os.environ.get("AGENT_MAX_TURNS", "5"))
+    max_turns = int(os.environ.get("AGENT_MAX_TURNS", str(DEFAULT_MAX_TURNS)))
     llm = AsyncAnthropic()
     async with MCPClient() as client:
         result = await run_agent(prompt, client, llm, model, max_turns)

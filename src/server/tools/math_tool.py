@@ -40,9 +40,12 @@ MAX_ABS_VALUE = 1_000_000_000_000
 MAX_EXPRESSION_LENGTH = 512
 MAX_NODES = 100
 MAX_ROUND_DIGITS = 15
+MAX_EXPONENT = 100
+MAX_FACTORIAL_ARG = 14
 
 
-def bounded(value: float) -> float:
+def within_limits(value: float) -> float:
+    """Return the value if it is a finite number within MAX_ABS_VALUE, else raise."""
     if (
         not isinstance(value, (int, float))
         or isinstance(value, bool)
@@ -61,7 +64,7 @@ class SafeEvaluator(ast.NodeVisitor):
 
     def visit_Constant(self, node: ast.Constant) -> float:
         if isinstance(node.value, (int, float)) and not isinstance(node.value, bool):
-            return bounded(node.value)
+            return within_limits(node.value)
         raise ToolInputError("Only numeric constants are allowed.")
 
     def visit_BinOp(self, node: ast.BinOp) -> float:
@@ -71,13 +74,13 @@ class SafeEvaluator(ast.NodeVisitor):
         left = self.visit(node.left)
         right = self.visit(node.right)
         if isinstance(node.op, ast.Pow):
-            if abs(right) > 100 or (
+            if abs(right) > MAX_EXPONENT or (
                 left != 0
                 and right * math.log10(abs(left)) > math.log10(MAX_ABS_VALUE)
             ):
                 raise ToolInputError("Exponent exceeds safe limits.")
         try:
-            return bounded(op(left, right))
+            return within_limits(op(left, right))
         except (OverflowError, ZeroDivisionError) as exc:
             raise ToolInputError("Arithmetic operation failed.") from exc
 
@@ -85,7 +88,7 @@ class SafeEvaluator(ast.NodeVisitor):
         op = UNARY_OPS.get(type(node.op))
         if op is None:
             raise ToolInputError(f"Operator not allowed: {type(node.op).__name__}")
-        return bounded(op(self.visit(node.operand)))
+        return within_limits(op(self.visit(node.operand)))
 
     def visit_Name(self, node: ast.Name) -> float:
         if node.id in CONSTANTS:
@@ -99,7 +102,7 @@ class SafeEvaluator(ast.NodeVisitor):
             raise ToolInputError("Keyword arguments are not allowed.")
         args = [self.visit(arg) for arg in node.args]
         if node.func.id == "factorial" and (
-            len(args) != 1 or not isinstance(args[0], int) or args[0] < 0 or args[0] > 14
+            len(args) != 1 or not isinstance(args[0], int) or args[0] < 0 or args[0] > MAX_FACTORIAL_ARG
         ):
             raise ToolInputError("Factorial argument exceeds safe limits.")
         if node.func.id == "round" and (
@@ -108,7 +111,7 @@ class SafeEvaluator(ast.NodeVisitor):
         ):
             raise ToolInputError("Round digits exceed safe limits.")
         try:
-            return bounded(FUNCTIONS[node.func.id](*args))
+            return within_limits(FUNCTIONS[node.func.id](*args))
         except (OverflowError, ZeroDivisionError) as exc:
             raise ToolInputError("Arithmetic operation failed.") from exc
 

@@ -45,7 +45,7 @@ class MCPClient:
         """Invoke a tool and return its text output (errors returned as strings)."""
         try:
             result = await self.session.call_tool(name, arguments)
-        except Exception:
+        except Exception:  # noqa: BLE001 - a transport failure must never crash the loop
             return f"Error calling tool {name}: Tool unavailable."
         text = "\n".join(c.text for c in result.content if isinstance(c, TextContent))
         if result.is_error:
