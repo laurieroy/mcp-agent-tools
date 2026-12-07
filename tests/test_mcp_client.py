@@ -62,6 +62,17 @@ async def test_dynamic_tool_discovery():
         assert schema["properties"][EXPECTED_PARAMS[tool["name"]]]["type"] == "string"
 
 
+async def test_flagged_tool_results_come_back_as_error_strings():
+    async with MCPClient() as client:
+        unknown = await client.call_tool("nope", {})
+        missing_arg = await client.call_tool("calculate_expression", {})
+        ok = await client.call_tool("calculate_expression", {"expression": "2 + 2"})
+
+    assert unknown == "Tool nope failed: Unknown tool: nope"
+    assert missing_arg.startswith("Tool calculate_expression failed: ")
+    assert ok == "4"
+
+
 async def test_multi_step_chained_loop():
     llm = FakeLLM([
         tool_use_message(
