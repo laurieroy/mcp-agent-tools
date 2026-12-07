@@ -75,6 +75,8 @@ def query_database(sql_query: str, db_path: Path = DB_PATH) -> str:
         return "No rows returned."
     lines = [" | ".join(columns)]
     used = len(lines[0].encode("utf-8"))
+    if used + len(TRUNCATED.encode("utf-8")) + 1 > MAX_OUTPUT_BYTES:
+        raise ToolInputError("Column names exceed the output limit.")
     for row in rows[:MAX_ROWS]:
         line = " | ".join(str(v) for v in row)
         size = len(line.encode("utf-8")) + 1
