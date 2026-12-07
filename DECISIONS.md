@@ -72,3 +72,5 @@
 **Streamlit skill symlinks:** Streamlit created `.agents/skills/` and `.claude/skills/` symlinks into `.venv`; deleted `.claude/`, gitignored the `.agents/` link — the targets don't exist in a fresh clone or the Docker image.
 
 **Capture tool_choice:** force `get_current_weather` in the capture request so capture is reliable; the fixture shape is the same as an `auto` tool call, so mock fidelity is unchanged.
+
+**Metric fixture:** I kept `open_meteo_forecast_seattle_metric.json` as an unused reference capture in case I add a units toggle later for international users; tests use only `_us.json`. This is the previous version of the fixture before I switched to US units, and will be preserved in git history, for reference. commit `86a3f68`
