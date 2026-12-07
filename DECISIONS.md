@@ -54,3 +54,11 @@
 **Tool catch-all:** one `safe_tool` decorator owns the "tool failure never crashes the loop" rule; its catch-all is intentional, so ruff BLE001 is suppressed there with a `noqa` and a reason rather than in config.
 
 **Math naming:** `bounded()` → `within_limits()`, and the inline 100 / 14 limits become `MAX_EXPONENT` / `MAX_FACTORIAL_ARG` alongside the other limits.
+
+**SQL header limit:** reject when column names alone exceed the output budget instead of truncating them — the model gets a clear message and can shorten its aliases; a cut-off header would be mangled.
+
+**SQL string literals:** blank complete `'…'` literals before every validation check, not just the keyword check — `'a;b'` and `'--'` are valid values too; unterminated quotes keep the stricter check and `mode=ro` stays the write barrier.
+
+**Math argument errors:** catch `TypeError` at the allowlisted call and report `Invalid arguments for <name>.` rather than keeping an arity table — one rule, nothing to keep in sync with `FUNCTIONS`.
+
+**Capture tool_choice:** force `get_current_weather` in the capture request so capture is reliable; the fixture shape is the same as an `auto` tool call, so mock fidelity is unchanged.
