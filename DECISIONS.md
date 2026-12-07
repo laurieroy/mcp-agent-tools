@@ -61,4 +61,14 @@
 
 **Math argument errors:** catch `TypeError` at the allowlisted call and report `Invalid arguments for <name>.` rather than keeping an arity table — one rule, nothing to keep in sync with `FUNCTIONS`.
 
+**M6 session lifecycle:** fresh MCP session per action (`asyncio.run` + new `MCPClient` per prompt/probe) — ~1 s spawn is noise next to LLM latency, and nothing can go stale between Streamlit reruns; move to a persistent session only if latency becomes a measured problem.
+
+**M6 callback timing:** `on_tool_call` fires once, after each dispatch, with args + output + latency — a "before" event would only feed a spinner for sub-second tools.
+
+**M6 error backstop:** add `.streamlit/config.toml` with `showErrorDetails = false` at the end of M6, so traces stay visible while developing.
+
+**Weather units:** US customary (°F, mph, inch) via Open-Meteo's unit params instead of its metric defaults — the demo is a Seattle ops console; the API labels wind `mp/h`, which the tool normalizes to `mph`. No units toggle: it would need a server env var or a schema change, beyond M6. Fixture re-captured live as `open_meteo_forecast_seattle_us.json`.
+
+**Streamlit skill symlinks:** Streamlit created `.agents/skills/` and `.claude/skills/` symlinks into `.venv`; deleted `.claude/`, gitignored the `.agents/` link — the targets don't exist in a fresh clone or the Docker image.
+
 **Capture tool_choice:** force `get_current_weather` in the capture request so capture is reliable; the fixture shape is the same as an `auto` tool call, so mock fidelity is unchanged.

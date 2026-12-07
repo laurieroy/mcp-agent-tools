@@ -20,4 +20,6 @@ wheels/
 .pytest_cache/
 dlq/
 
+.agents/skills/developing-with-streamlit
+
 .DS_Store

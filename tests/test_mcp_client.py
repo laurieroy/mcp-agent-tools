@@ -101,6 +101,28 @@ async def test_multi_step_chained_loop():
     ]
 
 
+async def test_on_tool_call_reports_each_dispatch():
+    sql_args = {"sql_query": "SELECT total FROM orders WHERE id = 4492"}
+    math_args = {"expression": "12800 * 35 / 1000"}
+    llm = FakeLLM([
+        tool_use_message("toolu_sql", "query_database", sql_args),
+        tool_use_message("toolu_math", "calculate_expression", math_args),
+        final_message("Insurance on order 4492 is $448.00."),
+    ])
+    events = []
+
+    async with MCPClient() as client:
+        await run_agent(
+            "Insurance at 3.5% on order 4492?", client, llm, "test-model", on_tool_call=events.append
+        )
+
+    assert [(e.turn, e.name, e.arguments, e.output) for e in events] == [
+        (1, "query_database", sql_args, "total\n12800.0"),
+        (2, "calculate_expression", math_args, "448.0"),
+    ]
+    assert all(e.latency_ms >= 0 for e in events)
+
+
 async def test_loop_stops_at_max_turns():
     llm = FakeLLM([
         tool_use_message(f"toolu_{i}", "calculate_expression", {"expression": "1 + 1"})

@@ -6,6 +6,8 @@ Run: uv run python -m src.client.agent_loop "your question"
 import asyncio
 import os
 import sys
+import time
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
@@ -32,12 +34,24 @@ class AgentResult:
     turns: int
 
 
+@dataclass
+class ToolCallEvent:
+    """One tool dispatch: which turn, what was called, the raw return, and how long it took."""
+
+    turn: int
+    name: str
+    arguments: dict[str, Any]
+    output: str
+    latency_ms: float
+
+
 async def run_agent(
     prompt: str,
     client: MCPClient,
     llm: AsyncAnthropic,
     model: str,
     max_turns: int = DEFAULT_MAX_TURNS,
+    on_tool_call: Callable[[ToolCallEvent], None] | None = None,
 ) -> AgentResult:
     """Run the tool-calling loop until the model gives a final answer or max_turns is hit."""
     tools = await client.list_tools()
@@ -67,7 +81,11 @@ async def run_agent(
         for block in response.content:
             if block.type != "tool_use":
                 continue
+            start = time.perf_counter()
             output = await client.call_tool(block.name, block.input)
+            latency_ms = (time.perf_counter() - start) * 1000
+            if on_tool_call:
+                on_tool_call(ToolCallEvent(turn, block.name, block.input, output, latency_ms))
             tool_results.append(
                 {"type": "tool_result", "tool_use_id": block.id, "content": output}
             )

@@ -9,6 +9,8 @@ from src.server.tools.errors import ToolInputError
 GEOCODING_URL = "https://geocoding-api.open-meteo.com/v1/search"
 FORECAST_URL = "https://api.open-meteo.com/v1/forecast"
 TIMEOUT_SECONDS = 10.0
+US_UNITS = {"temperature_unit": "fahrenheit", "wind_speed_unit": "mph", "precipitation_unit": "inch"}
+UNIT_LABELS = {"mp/h": "mph"}
 
 WMO_CODES = {
     0: "Clear sky",
@@ -55,13 +57,14 @@ async def get_current_weather(city: str) -> str:
                 "longitude": place["longitude"],
                 "current": "temperature_2m,precipitation,weather_code,wind_speed_10m",
                 "timezone": "auto",
+                **US_UNITS,
             },
         )
         forecast.raise_for_status()
         data = forecast.json()
 
     current = data["current"]
-    units = data["current_units"]
+    units = {key: UNIT_LABELS.get(label, label) for key, label in data["current_units"].items()}
     return json.dumps(
         {
             "city": place["name"],

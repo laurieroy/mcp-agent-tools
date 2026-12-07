@@ -39,7 +39,7 @@ async def test_weather_api_integration(monkeypatch):
         fixture = (
             "open_meteo_geocoding_seattle.json"
             if str(request.url).startswith(GEOCODING_URL)
-            else "open_meteo_forecast_seattle.json"
+            else "open_meteo_forecast_seattle_us.json"
         )
         return httpx.Response(200, json=json.loads((FIXTURES / fixture).read_text()))
 
@@ -54,14 +54,17 @@ async def test_weather_api_integration(monkeypatch):
     assert requests[0].url.params["name"] == "Seattle"
     assert requests[1].url.params["latitude"] == "47.60621"
     assert requests[1].url.params["timezone"] == "auto"
+    assert requests[1].url.params["temperature_unit"] == "fahrenheit"
+    assert requests[1].url.params["wind_speed_unit"] == "mph"
+    assert requests[1].url.params["precipitation_unit"] == "inch"
     assert result == {
         "city": "Seattle",
         "country": "US",
-        "time": "2026-12-01T13:15",
-        "temperature": "9.5 \N{DEGREE SIGN}C",
-        "conditions": "Partly cloudy",
-        "precipitation": "0.0 mm",
-        "wind_speed": "8.8 km/h",
+        "time": "2026-12-06T21:15",
+        "temperature": "42.6 \N{DEGREE SIGN}F",
+        "conditions": "Overcast",
+        "precipitation": "0.0 inch",
+        "wind_speed": "6.8 mph",
     }
 
 

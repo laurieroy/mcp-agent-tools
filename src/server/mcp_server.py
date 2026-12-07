@@ -76,7 +76,8 @@ def query_database(sql_query: str) -> str:
 @mcp.tool()
 @safe_tool
 async def get_current_weather(city: str) -> str:
-    """Get live current weather for a city: temperature, conditions, precipitation, wind speed.
+    """Get live current weather for a city in US units: temperature (°F), conditions,
+    precipitation (inch), wind speed (mph).
 
     Use this to judge whether weather (e.g. rainfall) may delay ground dispatch.
     """

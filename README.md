@@ -38,7 +38,8 @@ In the web UI, submit a multi-part prompt that triggers all three tools:
 
 The agent looks up the order and Seattle inventory via `query_database`,
 checks live conditions via `get_current_weather`, computes the insurance via
-`calculate_expression`, then synthesizes a grounded summary. The sidebar's
+`calculate_expression`, then synthesizes a grounded summary. Weather is
+reported in US customary units (°F, mph, inches). The sidebar's
 MCP Inspector shows discovered tool schemas; each tool call appears as an
 expandable timeline entry with arguments, raw result, and latency.
 
