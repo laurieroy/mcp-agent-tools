@@ -6,6 +6,8 @@ import time
 from contextlib import closing
 from pathlib import Path
 
+from src.server.tools.errors import ToolInputError
+
 DB_PATH = Path(__file__).resolve().parents[3] / "data" / "enterprise_ops.db"
 MAX_ROWS = 100
 MAX_OUTPUT_BYTES = 8192
@@ -21,23 +23,23 @@ FORBIDDEN_KEYWORDS = re.compile(
 
 
 def validate_sql(sql_query: str) -> None:
-    """Raise ValueError unless the query is a single read-only SELECT statement."""
+    """Raise ToolInputError unless the query is a single read-only SELECT statement."""
     if len(sql_query) > MAX_QUERY_LENGTH:
-        raise ValueError("Query is too long.")
+        raise ToolInputError("Query is too long.")
     query = sql_query.strip()
     if query.endswith(";"):
         query = query[:-1].strip()
     if not query:
-        raise ValueError("Query is empty.")
+        raise ToolInputError("Query is empty.")
     if ";" in query:
-        raise ValueError("Multiple statements are not allowed.")
+        raise ToolInputError("Multiple statements are not allowed.")
     if "--" in query or "/*" in query:
-        raise ValueError("SQL comments are not allowed.")
+        raise ToolInputError("SQL comments are not allowed.")
     if not re.match(r"^SELECT\b", query, re.IGNORECASE):
-        raise ValueError("Only SELECT queries are allowed.")
+        raise ToolInputError("Only SELECT queries are allowed.")
     match = FORBIDDEN_KEYWORDS.search(query)
     if match:
-        raise ValueError(f"Forbidden keyword: {match.group(1).upper()}")
+        raise ToolInputError(f"Forbidden keyword: {match.group(1).upper()}")
 
 
 def query_database(sql_query: str, db_path: Path = DB_PATH) -> str:
@@ -58,7 +60,7 @@ def query_database(sql_query: str, db_path: Path = DB_PATH) -> str:
         except sqlite3.OperationalError as exc:
             if "interrupted" not in str(exc):
                 raise
-            raise ValueError("Query took too long.") from None
+            raise ToolInputError("Query took too long.") from None
     if not rows:
         return "No rows returned."
     lines = [" | ".join(columns)]

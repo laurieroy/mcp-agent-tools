@@ -4,6 +4,8 @@ import ast
 import math
 import operator
 
+from src.server.tools.errors import ToolInputError
+
 BINARY_OPS = {
     ast.Add: operator.add,
     ast.Sub: operator.sub,
@@ -47,7 +49,7 @@ def bounded(value: float) -> float:
         or abs(value) > MAX_ABS_VALUE
         or not math.isfinite(value)
     ):
-        raise ValueError("Arithmetic result exceeds safe limits.")
+        raise ToolInputError("Arithmetic result exceeds safe limits.")
     return value
 
 
@@ -60,12 +62,12 @@ class SafeEvaluator(ast.NodeVisitor):
     def visit_Constant(self, node: ast.Constant) -> float:
         if isinstance(node.value, (int, float)) and not isinstance(node.value, bool):
             return bounded(node.value)
-        raise ValueError("Only numeric constants are allowed.")
+        raise ToolInputError("Only numeric constants are allowed.")
 
     def visit_BinOp(self, node: ast.BinOp) -> float:
         op = BINARY_OPS.get(type(node.op))
         if op is None:
-            raise ValueError(f"Operator not allowed: {type(node.op).__name__}")
+            raise ToolInputError(f"Operator not allowed: {type(node.op).__name__}")
         left = self.visit(node.left)
         right = self.visit(node.right)
         if isinstance(node.op, ast.Pow):
@@ -73,56 +75,56 @@ class SafeEvaluator(ast.NodeVisitor):
                 left != 0
                 and right * math.log10(abs(left)) > math.log10(MAX_ABS_VALUE)
             ):
-                raise ValueError("Exponent exceeds safe limits.")
+                raise ToolInputError("Exponent exceeds safe limits.")
         try:
             return bounded(op(left, right))
         except (OverflowError, ZeroDivisionError) as exc:
-            raise ValueError("Arithmetic operation failed.") from exc
+            raise ToolInputError("Arithmetic operation failed.") from exc
 
     def visit_UnaryOp(self, node: ast.UnaryOp) -> float:
         op = UNARY_OPS.get(type(node.op))
         if op is None:
-            raise ValueError(f"Operator not allowed: {type(node.op).__name__}")
+            raise ToolInputError(f"Operator not allowed: {type(node.op).__name__}")
         return bounded(op(self.visit(node.operand)))
 
     def visit_Name(self, node: ast.Name) -> float:
         if node.id in CONSTANTS:
             return CONSTANTS[node.id]
-        raise ValueError(f"Unknown name: {node.id}")
+        raise ToolInputError(f"Unknown name: {node.id}")
 
     def visit_Call(self, node: ast.Call) -> float:
         if not isinstance(node.func, ast.Name) or node.func.id not in FUNCTIONS:
-            raise ValueError("Function not allowed.")
+            raise ToolInputError("Function not allowed.")
         if node.keywords:
-            raise ValueError("Keyword arguments are not allowed.")
+            raise ToolInputError("Keyword arguments are not allowed.")
         args = [self.visit(arg) for arg in node.args]
         if node.func.id == "factorial" and (
             len(args) != 1 or not isinstance(args[0], int) or args[0] < 0 or args[0] > 14
         ):
-            raise ValueError("Factorial argument exceeds safe limits.")
+            raise ToolInputError("Factorial argument exceeds safe limits.")
         if node.func.id == "round" and (
             len(args) not in (1, 2)
             or (len(args) == 2 and (not isinstance(args[1], int) or abs(args[1]) > MAX_ROUND_DIGITS))
         ):
-            raise ValueError("Round digits exceed safe limits.")
+            raise ToolInputError("Round digits exceed safe limits.")
         try:
             return bounded(FUNCTIONS[node.func.id](*args))
         except (OverflowError, ZeroDivisionError) as exc:
-            raise ValueError("Arithmetic operation failed.") from exc
+            raise ToolInputError("Arithmetic operation failed.") from exc
 
     def generic_visit(self, node: ast.AST) -> float:
-        raise ValueError(f"Expression element not allowed: {type(node).__name__}")
+        raise ToolInputError(f"Expression element not allowed: {type(node).__name__}")
 
 
 def calculate_expression(expression: str) -> str:
     """Evaluate an arithmetic expression safely and return the result as a string."""
     if len(expression) > MAX_EXPRESSION_LENGTH:
-        raise ValueError("Expression is too long.")
+        raise ToolInputError("Expression is too long.")
     try:
         tree = ast.parse(expression, mode="eval")
     except SyntaxError as exc:
-        raise ValueError(f"Invalid expression syntax: {exc.msg}") from exc
+        raise ToolInputError(f"Invalid expression syntax: {exc.msg}") from exc
     if sum(1 for _ in ast.walk(tree)) > MAX_NODES:
-        raise ValueError("Expression is too complex.")
+        raise ToolInputError("Expression is too complex.")
     result = SafeEvaluator().visit(tree)
     return str(result)

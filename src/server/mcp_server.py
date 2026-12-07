@@ -9,12 +9,15 @@ import httpx
 from mcp.server.mcpserver import MCPServer
 
 from src.server.tools import math_tool, sql_tool, weather_tool
+from src.server.tools.errors import ToolInputError
 
 mcp = MCPServer("enterprise-ops-tools")
 
 
 def _error(tool: str, exc: Exception) -> str:
     """Format a tool failure as a short error string for the model."""
+    if isinstance(exc, ToolInputError):
+        return f"Error in {tool}: {exc}"
     if isinstance(exc, ValueError):
         category = "Invalid input or unavailable data"
     elif isinstance(exc, sqlite3.Error):

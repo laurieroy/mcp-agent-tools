@@ -6,6 +6,7 @@ import httpx
 import pytest
 
 from src.server.mcp_server import _error
+from src.server.tools.errors import ToolInputError
 from src.server.tools.math_tool import calculate_expression
 from src.server.tools.sql_tool import query_database
 
@@ -103,3 +104,10 @@ def test_server_errors_do_not_expose_exception_details(error):
     assert message.startswith("Error in query_database:")
     assert "SENSITIVE_LOCATION" not in message
     assert "secret" not in message
+
+
+def test_tool_input_errors_reach_the_model():
+    with pytest.raises(ToolInputError):
+        calculate_expression("__import__('os')")
+    message = _error("calculate_expression", ToolInputError("Function not allowed."))
+    assert message == "Error in calculate_expression: Function not allowed."

@@ -4,6 +4,8 @@ import json
 
 import httpx
 
+from src.server.tools.errors import ToolInputError
+
 GEOCODING_URL = "https://geocoding-api.open-meteo.com/v1/search"
 FORECAST_URL = "https://api.open-meteo.com/v1/forecast"
 TIMEOUT_SECONDS = 10.0
@@ -43,7 +45,7 @@ async def get_current_weather(city: str) -> str:
         geo.raise_for_status()
         results = geo.json().get("results")
         if not results:
-            raise ValueError(f"City not found: {city}")
+            raise ToolInputError(f"City not found: {city}")
         place = results[0]
 
         forecast = await client.get(
