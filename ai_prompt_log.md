@@ -295,6 +295,7 @@
 - **Fix:** `weather_tool.py` sends `temperature_unit=fahrenheit`, `wind_speed_unit=mph`, `precipitation_unit=inch`; the `get_current_weather` tool description now names the units. Decision logged in `DECISIONS.md`; README notes the units.
 - **Test (red→green):** Test 2 asserts the three unit params and `"6.8 mph"` from the `mp/h` fixture. Red: `KeyError: 'temperature_unit'`. Green: 1 passed; full suite 65 passed.
 - **Real input:** `uv run python -m src.client.agent_loop "What's the weather in Seattle right now?"` — the logged forecast request carried `temperature_unit=fahrenheit&wind_speed_unit=mph&precipitation_unit=inch`; answer: "Seattle is currently overcast at 42.6°F. There's no precipitation (0.0 inch) and winds are light at 6.5 mph."
+
 - **Fix commit:** `7353f4f`.
 
 ## M6 Streamlit operator console — 2026-12-07
@@ -318,3 +319,73 @@
 - **Bad AI suggestion (caught before commit):** I proposed `showErrorDetails = false` at the design checkpoint. Streamlit 1.67's `config.py` marks `False` as deprecated and maps it to `"stacktrace"`, which still shows tracebacks in the browser. Fix: `.streamlit/config.toml` sets `[client] showErrorDetails = "none"` (generic message only; details go to the console); `DECISIONS.md` corrected.
 - **Commits:** code `7353f4f`; docs `341f7c9` and the final M6 docs/config commit on `m6-ui`.
 - **Escaped defects:** weather units (previous entry) — found during M6 browser QA.
+
+## Audit before/after diffs — 2026-12-07
+
+Trimmed from `git show <commit>`; each diff goes from the M2 baseline to the M4 fix.
+
+### Bug 2 (SQL output growth) + Bug 3 (SELECT-only contract) — `60501cd`, `src/server/tools/sql_tool.py`
+
+Bug 3: the baseline accepted any statement starting with `WITH`, so `WITH x AS (...) VALUES (1)` passed. Now only a top-level `SELECT` is accepted.
+
+```diff
+-    if not re.match(r"^(SELECT|WITH)\b", query, re.IGNORECASE):
++    if not re.match(r"^SELECT\b", query, re.IGNORECASE):
+         raise ValueError("Only SELECT queries are allowed.")
+```
+
+Bug 2: `fetchall()` sent every row to the model. Now rows are capped at 100 and output at 8192 bytes, and a truncation marker is added.
+
+```diff
+-    with sqlite3.connect(uri, uri=True) as conn:
++    with closing(sqlite3.connect(uri, uri=True)) as conn:
++        conn.setlimit(sqlite3.SQLITE_LIMIT_LENGTH, MAX_OUTPUT_BYTES)
+         cursor = conn.execute(sql_query)
+         columns = [d[0] for d in cursor.description or []]
+-        rows = cursor.fetchall()
++        rows = cursor.fetchmany(MAX_ROWS + 1)
+     ...
+-    lines += [" | ".join(str(v) for v in row) for row in rows]
++    used = len(lines[0].encode("utf-8"))
++    for row in rows[:MAX_ROWS]:
++        line = " | ".join(str(v) for v in row)
++        size = len(line.encode("utf-8")) + 1
++        if used + size + len(TRUNCATED.encode("utf-8")) + 1 > MAX_OUTPUT_BYTES:
++            lines.append(TRUNCATED)
++            break
++        lines.append(line)
++        used += size
+```
+
+### Bug 4 (exception leaks) — `749e936`, `src/server/mcp_server.py`
+
+The baseline put the raw exception text into the tool result, so a local path or request URL could reach the model. Now only a fixed category is returned. (Bug 7, `bf795fc`, later let messages we wrote ourselves (`ToolInputError`) through, so the model can self-correct.)
+
+```diff
+ def _error(tool: str, exc: Exception) -> str:
+     """Format a tool failure as a short error string for the model."""
+-    return f"Error in {tool}: {type(exc).__name__}: {exc}"
++    if isinstance(exc, ValueError):
++        category = "Invalid input or unavailable data"
++    elif isinstance(exc, sqlite3.Error):
++        category = "Database unavailable"
++    elif isinstance(exc, httpx.HTTPError):
++        category = "Weather service unavailable"
++    else:
++        category = "Tool unavailable"
++    return f"Error in {tool}: {category}."
+```
+
+### Bug 6 (truncated response treated as final answer) — `e45cf9c`, `src/client/agent_loop.py`
+
+The baseline treated every stop reason other than `tool_use` as a finished answer, so a reply cut off by `max_tokens` was shown as final. Now only `end_turn` counts as final; any other stop returns an explicit incomplete-answer message.
+
+```diff
+-        if response.stop_reason != "tool_use":
++        if response.stop_reason == "end_turn":
+             answer = "".join(b.text for b in response.content if b.type == "text")
+             return AgentResult(answer, messages, turn)
++        if response.stop_reason != "tool_use":
++            answer = f"Incomplete answer: the model stopped early ({response.stop_reason})."
++            return AgentResult(answer, messages, turn)
+```
