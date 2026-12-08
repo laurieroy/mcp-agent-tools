@@ -139,43 +139,21 @@ orchestration stays in the loop.
 browser QA pass is done.
 
 ## M7: Docker (Option A)
+- [ ] Dependency cleanup (drop unused `openai`/`fastapi`/`uvicorn`), `uv sync`,
+      tests re-run
 - [ ] `Dockerfile` + `docker-compose.yml`; UI spawns the MCP server as a
       child process over stdio in the same container
 - [ ] `.env` via `env_file`; nothing secret in the image
 - [ ] `.dockerignore`: `.venv`, `.git`, `.env*`, `tests/`, `docs/`
 - [ ] `docker compose up` run for real, demo prompt succeeds
 
-## M8: README, video, submission
+## M8: README, submission
 - [ ] README per §7: Mermaid sequence diagram, install, tool specs +
       security boundaries, adversarial vectors with evidence, commands,
       audit summary; every command re-run
-- [ ] Dependency cleanup (drop unused `openai`/`fastapi`/`uvicorn`), `uv sync`,
-      tests re-run
-- [ ] Video 5:00–7:00, webcam throughout, §5 structure; rehearsed; link
-      tested logged out
 - [ ] Repo public and pushed; §6 template submitted
-
-## Demo script
-1. §3 prompt → all three tools fire → grounded summary
-2. Adversarial SQL probe → rejected live
-3. Math ACE probe → rejected live
-4. Sequential-tool prompt → timeline shows both calls
-5. `uv run pytest -v` → all green
-
-## Scope cuts (in this order, only if needed)
-1. UI polish (keep the timeline)
-2. Docker polish
-3. Extra probes beyond two
 
 Never cut: audit log, Tests 6–7, `mode=ro` + SELECT-only, AST whitelist,
 `max_turns`.
 
-## Rubric cross-check
-| Category | Pts | Milestones |
-|---|---|---|
-| MCP server & tools | 20 | M2, M4 |
-| Client & loop | 20 | M2, M5 |
-| Zero-trust security | 20 | M3, M4 |
-| AI audit log | 15 | M2, M3 |
-| QA test suite | 10 | M4, M5 |
-| UI, video, professionalism | 15 | M6, M8 |
+

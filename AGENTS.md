@@ -14,7 +14,7 @@ give the user the exact test and commit commands, then stop and wait.
   demo script, rubric cross-check
 
 ## Stack
-Python 3.11, uv, `mcp[cli]`/FastMCP, httpx, pydantic, aiosqlite,
+Python 3.13, uv, `mcp[cli]`/FastMCP, httpx, pydantic, sqlite3,
 python-dotenv, Streamlit, pytest, pytest-asyncio. LLM SDK per
 `DECISIONS.md` (locked at M0).
 

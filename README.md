@@ -50,7 +50,7 @@ expandable timeline entry with arguments, raw result, and latency.
 | Language | Python 3.13, managed by `uv` |
 | Protocol | `mcp[cli]` (FastMCP server), stdio transport |
 | LLM | Anthropic Claude via `anthropic` SDK; model name from `AGENT_MODEL` |
-| Tools | SQLite via `aiosqlite` (read-only URI), Open-Meteo REST via `httpx`, AST-whitelist math evaluator |
+| Tools | SQLite via `sqlite3` (read-only URI), Open-Meteo REST via `httpx`, AST-whitelist math evaluator |
 | Validation | `pydantic` |
 | UI | Streamlit operator console |
 | Config | `python-dotenv` (`.env`, never committed) |
