@@ -45,7 +45,7 @@ Done when:
 | M4 | Server tools: fixes + Tests 1, 2, 3, 6, 7 | §4.3, §4.5 | m4-tools | ☑ |
 | M5 | Client + loop: fixes + Tests 4, 5 | §4.3, §4.5 | m5-client | ☑ |
 | M6 | Web UI | §4.4 | m6-ui | ☑ |
-| M7 | Docker packaging (Option A) | §4.6 | m7-docker | ☐ |
+| M7 | Docker packaging (Option A) | §4.6 | m7-docker | ☑ |
 | M8 | README, video, submission | §5–§7 | m8-submission | ☐ |
 
 ## M0: Setup + decisions — done
@@ -148,7 +148,7 @@ browser QA pass is done.
 - [x] `docker compose up` run for real, demo prompt succeeds
 
 ## M8: README, submission
-- [ ] README per §7: Mermaid sequence diagram, install, tool specs +
+- [x] README per §7: Mermaid sequence diagram, install, tool specs +
       security boundaries, adversarial vectors with evidence, commands,
       audit summary; every command re-run
 

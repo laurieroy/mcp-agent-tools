@@ -400,3 +400,11 @@ The baseline treated every stop reason other than `tool_use` as a finished answe
 - **Real input:** `docker compose up --build` → `docker compose exec app id` → `uid=1000(app)`; `ls -a /app` shows no `.env`, `tests/`, `docs/`; `data/` holds the build-seeded `enterprise_ops.db`. Demo prompt run in the browser at `localhost:8501` succeeded.
 - **Commits:** dependency cleanup commit and the M7 Docker commit on `m7-docker`.
 - **Escaped defects:** none found.
+
+## M8 README + submission — 2026-12-08
+
+- **Model used:** Fusion (Claude Opus 5.5 Medium + SWE-2 Medium) — self-reported.
+- **Prompt:** "OK, now let's implement m8", then approval of the proposed README section list: "yes. 
+- **After:** `README.md` adds the architecture (folder layout + Mermaid sequence diagram), prerequisites, execution commands, tool specs and security boundaries, the adversarial test vector table, the AI audit summary, and an About note. Existing install, Docker, sample-use, and tech-stack sections kept. Every limit and error message in the README was checked against `src/` and `tests/test_security.py`. No code changes.
+- **Bug (bad AI output, caught before commit):** the Mermaid diagram didn't render. Evidence: `Parse error on line 11: ... UI->>Loop: run_agent(prom ... Expecting '+', '-', 'ACTOR', got 'loop'`. Root cause: I named a participant `Loop`, and Mermaid treats it as the `loop` keyword regardless of case. Fix: renamed the participant to `Agent`. Fixed in the M8 commit.
+- **Escaped defects:** none found.
