@@ -28,6 +28,24 @@ uv run streamlit run src/app.py
 uv run pytest -v
 ```
 
+## Run with Docker
+
+The image runs the Streamlit UI as a non-root user; the UI spawns the MCP
+server as a stdio child process in the same container. The database is seeded
+at build time, and secrets are passed in at runtime from `.env` (never baked
+into the image).
+
+```bash
+# configure secrets (same as above)
+cp .env.example .env   # then add your ANTHROPIC_API_KEY and set AGENT_MODEL
+
+# build and start, then open http://localhost:8501
+docker compose up --build
+
+# stop and remove the container
+docker compose down
+```
+
 ## Sample use
 
 In the web UI, submit a multi-part prompt that triggers all three tools:

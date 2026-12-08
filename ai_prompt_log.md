@@ -160,6 +160,76 @@
 - **Design and configuration:** Tool rules live in `src/server/tools/`; `src/server/mcp_server.py` supplies MCP-facing error handling while the client handles transport errors. No duplicated SQL/math rule or hard-coded API key/model found in the baseline; the model is read from `AGENT_MODEL` in `src/client/agent_loop.py:62-67`.
 - **Escaped defects:** five findings above discovered after M2's DoD; no M3 fixes or fix commits yet, deferred by design.
 
+## Audit before/after diffs — 2026-12-07
+
+Trimmed from `git show <commit>`; each diff goes from the M2 baseline to the M4 fix.
+
+### Bug 2 (SQL output growth) + Bug 3 (SELECT-only contract) — `60501cd`, `src/server/tools/sql_tool.py`
+
+Bug 3: the baseline accepted any statement starting with `WITH`, so `WITH x AS (...) VALUES (1)` passed. Now only a top-level `SELECT` is accepted.
+
+```diff
+-    if not re.match(r"^(SELECT|WITH)\b", query, re.IGNORECASE):
++    if not re.match(r"^SELECT\b", query, re.IGNORECASE):
+         raise ValueError("Only SELECT queries are allowed.")
+```
+
+Bug 2: `fetchall()` sent every row to the model. Now rows are capped at 100 and output at 8192 bytes, and a truncation marker is added.
+
+```diff
+-    with sqlite3.connect(uri, uri=True) as conn:
++    with closing(sqlite3.connect(uri, uri=True)) as conn:
++        conn.setlimit(sqlite3.SQLITE_LIMIT_LENGTH, MAX_OUTPUT_BYTES)
+         cursor = conn.execute(sql_query)
+         columns = [d[0] for d in cursor.description or []]
+-        rows = cursor.fetchall()
++        rows = cursor.fetchmany(MAX_ROWS + 1)
+     ...
+-    lines += [" | ".join(str(v) for v in row) for row in rows]
++    used = len(lines[0].encode("utf-8"))
++    for row in rows[:MAX_ROWS]:
++        line = " | ".join(str(v) for v in row)
++        size = len(line.encode("utf-8")) + 1
++        if used + size + len(TRUNCATED.encode("utf-8")) + 1 > MAX_OUTPUT_BYTES:
++            lines.append(TRUNCATED)
++            break
++        lines.append(line)
++        used += size
+```
+
+### Bug 4 (exception leaks) — `749e936`, `src/server/mcp_server.py`
+
+The baseline put the raw exception text into the tool result, so a local path or request URL could reach the model. Now only a fixed category is returned. (Bug 7, `bf795fc`, later let messages we wrote ourselves (`ToolInputError`) through, so the model can self-correct.)
+
+```diff
+ def _error(tool: str, exc: Exception) -> str:
+     """Format a tool failure as a short error string for the model."""
+-    return f"Error in {tool}: {type(exc).__name__}: {exc}"
++    if isinstance(exc, ValueError):
++        category = "Invalid input or unavailable data"
++    elif isinstance(exc, sqlite3.Error):
++        category = "Database unavailable"
++    elif isinstance(exc, httpx.HTTPError):
++        category = "Weather service unavailable"
++    else:
++        category = "Tool unavailable"
++    return f"Error in {tool}: {category}."
+```
+
+### Bug 6 (truncated response treated as final answer) — `e45cf9c`, `src/client/agent_loop.py`
+
+The baseline treated every stop reason other than `tool_use` as a finished answer, so a reply cut off by `max_tokens` was shown as final. Now only `end_turn` counts as final; any other stop returns an explicit incomplete-answer message.
+
+```diff
+-        if response.stop_reason != "tool_use":
++        if response.stop_reason == "end_turn":
+             answer = "".join(b.text for b in response.content if b.type == "text")
+             return AgentResult(answer, messages, turn)
++        if response.stop_reason != "tool_use":
++            answer = f"Incomplete answer: the model stopped early ({response.stop_reason})."
++            return AgentResult(answer, messages, turn)
+```
+
 ## M4 server tools — 2026-12-04
 
 - **Model used:** Devin GPT-6 Sol Medium Thinking (self-reported).
@@ -320,72 +390,13 @@
 - **Commits:** code `7353f4f`; docs `341f7c9` and the final M6 docs/config commit on `m6-ui`.
 - **Escaped defects:** weather units (previous entry) — found during M6 browser QA.
 
-## Audit before/after diffs — 2026-12-07
+## M7 Docker packaging (Option A) — 2026-12-08
 
-Trimmed from `git show <commit>`; each diff goes from the M2 baseline to the M4 fix.
-
-### Bug 2 (SQL output growth) + Bug 3 (SELECT-only contract) — `60501cd`, `src/server/tools/sql_tool.py`
-
-Bug 3: the baseline accepted any statement starting with `WITH`, so `WITH x AS (...) VALUES (1)` passed. Now only a top-level `SELECT` is accepted.
-
-```diff
--    if not re.match(r"^(SELECT|WITH)\b", query, re.IGNORECASE):
-+    if not re.match(r"^SELECT\b", query, re.IGNORECASE):
-         raise ValueError("Only SELECT queries are allowed.")
-```
-
-Bug 2: `fetchall()` sent every row to the model. Now rows are capped at 100 and output at 8192 bytes, and a truncation marker is added.
-
-```diff
--    with sqlite3.connect(uri, uri=True) as conn:
-+    with closing(sqlite3.connect(uri, uri=True)) as conn:
-+        conn.setlimit(sqlite3.SQLITE_LIMIT_LENGTH, MAX_OUTPUT_BYTES)
-         cursor = conn.execute(sql_query)
-         columns = [d[0] for d in cursor.description or []]
--        rows = cursor.fetchall()
-+        rows = cursor.fetchmany(MAX_ROWS + 1)
-     ...
--    lines += [" | ".join(str(v) for v in row) for row in rows]
-+    used = len(lines[0].encode("utf-8"))
-+    for row in rows[:MAX_ROWS]:
-+        line = " | ".join(str(v) for v in row)
-+        size = len(line.encode("utf-8")) + 1
-+        if used + size + len(TRUNCATED.encode("utf-8")) + 1 > MAX_OUTPUT_BYTES:
-+            lines.append(TRUNCATED)
-+            break
-+        lines.append(line)
-+        used += size
-```
-
-### Bug 4 (exception leaks) — `749e936`, `src/server/mcp_server.py`
-
-The baseline put the raw exception text into the tool result, so a local path or request URL could reach the model. Now only a fixed category is returned. (Bug 7, `bf795fc`, later let messages we wrote ourselves (`ToolInputError`) through, so the model can self-correct.)
-
-```diff
- def _error(tool: str, exc: Exception) -> str:
-     """Format a tool failure as a short error string for the model."""
--    return f"Error in {tool}: {type(exc).__name__}: {exc}"
-+    if isinstance(exc, ValueError):
-+        category = "Invalid input or unavailable data"
-+    elif isinstance(exc, sqlite3.Error):
-+        category = "Database unavailable"
-+    elif isinstance(exc, httpx.HTTPError):
-+        category = "Weather service unavailable"
-+    else:
-+        category = "Tool unavailable"
-+    return f"Error in {tool}: {category}."
-```
-
-### Bug 6 (truncated response treated as final answer) — `e45cf9c`, `src/client/agent_loop.py`
-
-The baseline treated every stop reason other than `tool_use` as a finished answer, so a reply cut off by `max_tokens` was shown as final. Now only `end_turn` counts as final; any other stop returns an explicit incomplete-answer message.
-
-```diff
--        if response.stop_reason != "tool_use":
-+        if response.stop_reason == "end_turn":
-             answer = "".join(b.text for b in response.content if b.type == "text")
-             return AgentResult(answer, messages, turn)
-+        if response.stop_reason != "tool_use":
-+            answer = f"Incomplete answer: the model stopped early ({response.stop_reason})."
-+            return AgentResult(answer, messages, turn)
-```
+- **Model used:** Fusion (Claude Opus 5.5 Medium + SWE-2 Medium) — self-reported.
+- **Prompt:** "Implement m7 Docker". Design checkpoint answers: uv from the official image (pinned to my local `0.13.1`), seed the DB at build, non-root user, dependency cleanup as a separate commit.
+- **Dependency cleanup:** `openai`, `fastapi`, `uvicorn`, `aiosqlite` had no imports in `src/`, `scripts/`, `tests/` → removed; `pytest`/`pytest-asyncio` moved to the dev group. Asked "should i be using [aiosqlite] instead of sqlite here?" → no: `query_database` is sync and FastMCP already runs sync tools on a worker thread, and the spec only requires async for weather. `AGENTS.md` and README now say `sqlite3`. Full suite 65 passed after cleanup.
+- **After:** `Dockerfile` (`python:3.13-slim`, `uv sync --frozen --no-dev`, `scripts/seed_db.py` at build, `USER app`), `docker-compose.yml` (one service, `env_file: .env`, `8501:8501`), `.dockerignore` (spec list + caches, `.agents/`, `.devin/`, `data/*.db`). No app code changes: `MCPClient` spawns the server with `sys.executable`, so the stdio child runs inside the same container.
+- **AI suggestion revised before writing:** at the checkpoint I described the non-root option as `chown` on `/app`. When writing the Dockerfile I dropped the `chown`: the app writes nothing at runtime and `mode=ro` only needs read access, so root-owned code and DB with `USER app` is stricter.
+- **Real input:** `docker compose up --build` → `docker compose exec app id` → `uid=1000(app)`; `ls -a /app` shows no `.env`, `tests/`, `docs/`; `data/` holds the build-seeded `enterprise_ops.db`. Demo prompt run in the browser at `localhost:8501` succeeded.
+- **Commits:** dependency cleanup commit and the M7 Docker commit on `m7-docker`.
+- **Escaped defects:** none found.

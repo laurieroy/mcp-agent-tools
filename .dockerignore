@@ -1,0 +1,14 @@
+.venv
+.git
+.env*
+tests/
+docs/
+data/*.db
+__pycache__/
+*.py[oc]
+.pytest_cache/
+.ruff_cache/
+.agents/
+.devin/
+.devinignore
+.DS_Store
