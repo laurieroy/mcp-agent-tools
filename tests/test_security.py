@@ -131,6 +131,20 @@ def test_math_wrong_argument_count_is_input_error(expression, name):
     assert calculate_expression("sqrt(9)") == "3.0"
 
 
+@pytest.mark.parametrize(
+    ("expression", "name"),
+    [("sqrt(-1)", "sqrt"), ("log(0)", "log"), ("log(-5)", "log")],
+)
+def test_math_domain_error_is_input_error(expression, name):
+    with pytest.raises(ToolInputError, match=f"Argument outside the domain of {name}"):
+        calculate_expression(expression)
+
+
+def test_math_function_result_over_limit_keeps_limit_message():
+    with pytest.raises(ToolInputError, match="exceeds safe limits"):
+        calculate_expression("exp(30)")
+
+
 def test_math_still_supports_small_functions():
     assert calculate_expression("factorial(5) + sqrt(9)") == "123.0"
 

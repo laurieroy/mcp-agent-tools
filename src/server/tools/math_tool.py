@@ -112,8 +112,12 @@ class SafeEvaluator(ast.NodeVisitor):
             raise ToolInputError("Round digits exceed safe limits.")
         try:
             return within_limits(FUNCTIONS[node.func.id](*args))
+        except ToolInputError:
+            raise
         except TypeError:
             raise ToolInputError(f"Invalid arguments for {node.func.id}.") from None
+        except ValueError:
+            raise ToolInputError(f"Argument outside the domain of {node.func.id}.") from None
         except (OverflowError, ZeroDivisionError) as exc:
             raise ToolInputError("Arithmetic operation failed.") from exc
 
