@@ -8,7 +8,12 @@ import pytest
 
 from src.server.tools.math_tool import calculate_expression
 from src.server.tools.sql_tool import query_database
-from src.server.tools.weather_tool import FORECAST_URL, GEOCODING_URL, get_current_weather
+from src.server.tools.weather_tool import (
+    FORECAST_URL,
+    GEOCODING_URL,
+    WMO_CODES,
+    get_current_weather,
+)
 
 FIXTURES = Path(__file__).parent / "fixtures"
 
@@ -28,6 +33,13 @@ def test_sql_read_accuracy():
         "sku | warehouse_city | quantity",
         "SKU-90210 | Seattle | 500",
     ]
+
+
+def test_wmo_codes_cover_every_open_meteo_code():
+    assert set(WMO_CODES) == {
+        0, 1, 2, 3, 45, 48, 51, 53, 55, 56, 57, 61, 63, 65, 66, 67,
+        71, 73, 75, 77, 80, 81, 82, 85, 86, 95, 96, 99,
+    }
 
 
 @pytest.mark.asyncio
