@@ -8,7 +8,7 @@ import pytest
 from src.server.mcp_server import _error
 from src.server.tools.errors import ToolInputError
 from src.server.tools.math_tool import calculate_expression
-from src.server.tools.sql_tool import query_database
+from src.server.tools.sql_tool import query_database, validate_sql
 
 
 @pytest.mark.parametrize(
@@ -46,6 +46,19 @@ def test_sql_rejects_non_select_and_stacked_queries(query):
 )
 def test_sql_allows_keywords_inside_string_literals(query, value):
     assert query_database(query).splitlines() == ["v", value]
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        'SELECT "\'" ; DROP TABLE inventory; SELECT "\'"',
+        "SELECT `'` ; DROP TABLE inventory; SELECT `'`",
+        "SELECT ['] ; DROP TABLE inventory; SELECT [']",
+    ],
+)
+def test_sql_quote_inside_identifier_does_not_hide_statements(query):
+    with pytest.raises(ToolInputError, match="Multiple statements"):
+        validate_sql(query)
 
 
 def test_sql_enforces_read_only_even_if_validation_is_bypassed(monkeypatch, tmp_path):

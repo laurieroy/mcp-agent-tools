@@ -137,7 +137,7 @@ Runs one read-only `SELECT` against `data/enterprise_ops.db` (`customers`, `prod
 
 SQL injection is blocked in two layers:
 
-1. **Validator** (`validate_sql`). String literals are blanked first, so `'a;b'` or `'update'` stays a valid value. The query is then rejected if it:
+1. **Validator** (`validate_sql`). Quoted tokens (`'…'`, `"…"`, `` `…` ``, `[…]`) are blanked first, so `'a;b'` or `"update"` stays a valid value or name. The query is then rejected if it:
    - is over 4096 characters or empty
    - contains `;` (one trailing `;` is allowed)
    - contains a `--` or `/*` comment
