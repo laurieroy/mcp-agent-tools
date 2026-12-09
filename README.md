@@ -159,7 +159,7 @@ Some SQLite name and syntax errors (`no such table/column/function`, `near …`,
 - Geocodes the city with Open-Meteo, then fetches current conditions with `httpx.AsyncClient(timeout=10.0)`.
 - Sends `timezone=auto` and US units (°F, mph, inch).
 - Returns a normalized JSON object: `city`, `country`, `time`, `temperature`, `conditions` (WMO code → text), `precipitation`, `wind_speed`. The raw API payload never reaches the model.
-- An unknown city returns `City not found: <city>`. HTTP and network failures return `Weather service unavailable`.
+- An unknown city returns `City not found: <city>`. HTTP 429 responses are retried up to 2 times, honoring `Retry-After` up to a 2 second cap (with short exponential backoff if the header is missing or invalid); exhausted retries return `Weather service is rate-limited. Try again shortly.` Other HTTP and network failures return `Weather service unavailable`.
 
 ### `calculate_expression(expression: str) -> str`
 

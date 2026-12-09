@@ -430,5 +430,5 @@ The baseline treated every stop reason other than `tool_use` as a finished answe
 
 ## Weather rate-limit follow-up
 
-- **Bug (test failure):** the first full suite after adding weather rate-limit tests reported 82 passed and one failed with `NameError: name 'ToolInputError' is not defined` in `test_weather_returns_safe_error_after_rate_limit_retries`. Root cause: the new test referenced `ToolInputError` without importing it. Fix: imported `ToolInputError` in `tests/test_server_tools.py`. Fix commit: pending.
+- **Bug (test failure):** the first full suite after adding weather rate-limit tests reported 82 passed and one failed with `NameError: name 'ToolInputError' is not defined` in `test_weather_returns_safe_error_after_rate_limit_retries`. Root cause: the new test referenced `ToolInputError` without importing it. Fix: imported `ToolInputError` in `tests/test_server_tools.py`. Rerun: `uv run pytest -v` → 83 passed. Fix commit: `722254c`.
 - **Escaped defects:** none found.
