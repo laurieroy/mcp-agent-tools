@@ -408,3 +408,22 @@ The baseline treated every stop reason other than `tool_use` as a finished answe
 - **After:** `README.md` adds the architecture (folder layout + Mermaid sequence diagram), prerequisites, execution commands, tool specs and security boundaries, the adversarial test vector table, the AI audit summary, and an About note. Existing install, Docker, sample-use, and tech-stack sections kept. Every limit and error message in the README was checked against `src/` and `tests/test_security.py`. No code changes.
 - **Bug (bad AI output, caught before commit):** the Mermaid diagram didn't render. Evidence: `Parse error on line 11: ... UI->>Loop: run_agent(prom ... Expecting '+', '-', 'ACTOR', got 'loop'`. Root cause: I named a participant `Loop`, and Mermaid treats it as the `loop` keyword regardless of case. Fix: renamed the participant to `Agent`. Fixed in the M8 commit.
 - **Escaped defects:** none found.
+
+## CodeRabbit review findings — 2026-12-08
+
+- **Model used:** Fusion (Claude Opus 5.5 Medium + SWE-2 Medium) — self-reported. Each finding was checked against the code and docs before acting; branch `rabbit`.
+- **Ignored:** `.devinignore` comment overstates it as an access block (docs: indexing exclusion only).
+- **Refuted:** clean Docker image can't import `src.client` — `app.py` adds the project root to `sys.path`; `docker compose up --build` loaded the console and both probe buttons worked.
+- **Skipped:** `$` escaping also escapes inside Markdown code spans — real but rare for ops answers.
+- **Doc fix:** README called the SQL limit a 1 s wall-clock cap; it's a `set_progress_handler` budget (lock waits not counted).
+- **Doc fix:** `DECISIONS.md` said the metric fixture was both kept and removed; now says it lives in git history (`git show 341f7c9^:tests/fixtures/open_meteo_forecast_seattle_metric.json`).
+- **Doc + test:** forced `tool_choice` capture always puts `tool_use` first, while `auto` can lead with text; added `test_text_before_tool_use_is_dispatched`.
+- **Bug:** `AGENT_MAX_TURNS=abc` showed "failed unexpectedly, try again"; `max_turns_from_env()` now names the setting and rejects values below 1 — 6 new test cases.
+- **Bug:** `AsyncAnthropic` client was never closed; the app and CLI now use `async with`.
+- **Bug (security):** Compose published `8501` on all host addresses with no auth, so anyone who could reach the host could spend API credits; now `127.0.0.1:8501:8501` (`docker compose ps` confirmed).
+- **Bug:** a failed `session.initialize()` leaked the server subprocess, because `__aexit__` never runs when `__aenter__` raises; `connect()` now uses a temporary `AsyncExitStack` + `pop_all()`. `test_failed_initialize_releases_transport` added; full suite 73 passed.
+- **Bug:** `sqrt(-1)`, `log(0)` and `log(-5)` raised a plain `ValueError` ("math domain error") that reached the model only as the generic "Invalid input or unavailable data"; added a `ValueError` → `ToolInputError("Argument outside the domain of …")` branch after an `except ToolInputError: raise`, so the "exceeds safe limits" message survives (`exp(30)` test).
+- **Bug (validator gap, not exploitable):** the SQL scrubber only knew single quotes, so `SELECT "'" ; DROP TABLE inventory; SELECT "'"` passed `validate_sql` (`conn.execute`'s one-statement rule and `mode=ro` still blocked it); `QUOTED_TOKEN` now scrubs `'…'`, `"…"`, `` `…` `` and `[…]` in one pass. `test_sql_quote_inside_identifier_does_not_hide_statements` covers all three non-single-quote forms.
+- **Bug:** `WMO_CODES` was missing 56/57 (freezing drizzle), 66/67 (freezing rain), 77 (snow grains) and 85/86 (snow showers), so the model saw `"WMO code 66"` instead of "Light freezing rain" — the condition most likely to delay dispatch; re-added from Open-Meteo's docs, and `test_wmo_codes_cover_every_open_meteo_code` pins all 28 codes.
+- **Commits:** on `rabbit`.
+- **Escaped defects:** the seven bugs above escaped the M3–M7 DoD gates.
