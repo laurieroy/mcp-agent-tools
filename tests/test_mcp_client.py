@@ -2,12 +2,14 @@
 
 import copy
 import json
+from contextlib import asynccontextmanager
 from pathlib import Path
 
+import pytest
 from anthropic.types import Message
 from jsonschema import Draft202012Validator
 
-from src.client.agent_loop import run_agent
+from src.client.agent_loop import DEFAULT_MAX_TURNS, max_turns_from_env, run_agent
 from src.client.mcp_client import MCPClient
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -62,6 +64,41 @@ async def test_dynamic_tool_discovery():
         assert schema["properties"][EXPECTED_PARAMS[tool["name"]]]["type"] == "string"
 
 
+async def test_failed_initialize_releases_transport(monkeypatch):
+    events = []
+
+    @asynccontextmanager
+    async def fake_stdio_client(params):
+        try:
+            yield "read", "write"
+        finally:
+            events.append("transport closed")
+
+    class FailingSession:
+        def __init__(self, read, write) -> None:
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *exc):
+            events.append("session closed")
+
+        async def initialize(self):
+            raise RuntimeError("server crashed on startup")
+
+    monkeypatch.setattr("src.client.mcp_client.stdio_client", fake_stdio_client)
+    monkeypatch.setattr("src.client.mcp_client.ClientSession", FailingSession)
+    client = MCPClient()
+
+    with pytest.raises(RuntimeError, match="server crashed on startup"):
+        async with client:
+            pass
+
+    assert events == ["session closed", "transport closed"]
+    assert client.session is None
+
+
 async def test_flagged_tool_results_come_back_as_error_strings():
     async with MCPClient() as client:
         unknown = await client.call_tool("nope", {})
@@ -99,6 +136,21 @@ async def test_multi_step_chained_loop():
         ("toolu_sql", "total\n12800.0"),
         ("toolu_math", "448.0"),
     ]
+
+
+async def test_text_before_tool_use_is_dispatched():
+    data = tool_use_message(
+        "toolu_math", "calculate_expression", {"expression": "1 + 1"}
+    ).model_dump()
+    data["content"].insert(0, {"type": "text", "text": "Let me calculate that."})
+    llm = FakeLLM([Message.model_validate(data), final_message("2")])
+
+    async with MCPClient() as client:
+        result = await run_agent("What is 1 + 1?", client, llm, "test-model")
+
+    assert result.answer == "2"
+    tool_result = result.messages[2]["content"][0]
+    assert (tool_result["tool_use_id"], tool_result["content"]) == ("toolu_math", "2")
 
 
 async def test_on_tool_call_reports_each_dispatch():
@@ -154,6 +206,23 @@ async def test_raising_tool_returns_safe_error_string(monkeypatch):
     tool_result = result.messages[2]["content"][0]
     assert tool_result["tool_use_id"] == "toolu_boom"
     assert tool_result["content"] == "Error calling tool query_database: Tool unavailable."
+
+
+def test_max_turns_defaults_when_unset(monkeypatch):
+    monkeypatch.delenv("AGENT_MAX_TURNS", raising=False)
+    assert max_turns_from_env() == DEFAULT_MAX_TURNS
+
+
+def test_max_turns_honors_valid_override(monkeypatch):
+    monkeypatch.setenv("AGENT_MAX_TURNS", "3")
+    assert max_turns_from_env() == 3
+
+
+@pytest.mark.parametrize("raw", ["abc", "0", "-1", "2.5"])
+def test_invalid_max_turns_names_the_setting(monkeypatch, raw):
+    monkeypatch.setenv("AGENT_MAX_TURNS", raw)
+    with pytest.raises(ValueError, match="AGENT_MAX_TURNS must be a positive integer"):
+        max_turns_from_env()
 
 
 async def test_truncated_response_is_not_a_final_answer():

@@ -25,9 +25,12 @@ class MCPClient:
             args=["-m", "src.server.mcp_server"],
             cwd=str(PROJECT_ROOT),
         )
-        read, write = await self._stack.enter_async_context(stdio_client(params))
-        self.session = await self._stack.enter_async_context(ClientSession(read, write))
-        await self.session.initialize()
+        async with AsyncExitStack() as stack:
+            read, write = await stack.enter_async_context(stdio_client(params))
+            session = await stack.enter_async_context(ClientSession(read, write))
+            await session.initialize()
+            self._stack = stack.pop_all()
+        self.session = session
 
     async def list_tools(self) -> list[dict[str, Any]]:
         """Discover server tools and convert them to Anthropic tool definitions."""

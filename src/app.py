@@ -19,9 +19,9 @@ if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))  # `streamlit run` only puts src/ on the path
 
 from src.client.agent_loop import (
-    DEFAULT_MAX_TURNS,
     AgentResult,
     ToolCallEvent,
+    max_turns_from_env,
     run_agent,
 )
 from src.client.mcp_client import MCPClient
@@ -56,14 +56,13 @@ async def _call(name: str, arguments: dict[str, Any]) -> str:
 
 
 async def _agent(
-    prompt: str, on_tool_call: Callable[[ToolCallEvent], None]
+    prompt: str, max_turns: int, on_tool_call: Callable[[ToolCallEvent], None]
 ) -> AgentResult:
-    max_turns = int(os.environ.get("AGENT_MAX_TURNS", str(DEFAULT_MAX_TURNS)))
-    async with MCPClient() as client:
+    async with anthropic.AsyncAnthropic() as llm, MCPClient() as client:
         return await run_agent(
             prompt,
             client,
-            anthropic.AsyncAnthropic(),
+            llm,
             os.environ["AGENT_MODEL"],
             max_turns,
             on_tool_call,
@@ -118,6 +117,12 @@ def _run_live(prompt: str) -> dict[str, Any]:
         run["error"] = f"Agent not configured: set {', '.join(missing)} in .env."
         _render_outcome(run)
         return run
+    try:
+        max_turns = max_turns_from_env()
+    except ValueError as exc:
+        run["error"] = f"Agent not configured: {exc}"
+        _render_outcome(run)
+        return run
 
     timeline = st.container()
 
@@ -128,7 +133,7 @@ def _run_live(prompt: str) -> dict[str, Any]:
 
     with st.spinner("Agent running…"):
         try:
-            result = asyncio.run(_agent(prompt, on_tool_call))
+            result = asyncio.run(_agent(prompt, max_turns, on_tool_call))
             run["answer"], run["turns"] = result.answer, result.turns
         except Exception as exc:  # noqa: BLE001 - the UI shows a friendly message, never a trace
             run["error"] = _friendly(_leaf(exc))

@@ -25,6 +25,16 @@ MAX_TOKENS = 1024
 DEFAULT_MAX_TURNS = 5
 
 
+def max_turns_from_env() -> int:
+    """Read AGENT_MAX_TURNS; default when unset, ValueError naming it when invalid."""
+    raw = os.environ.get("AGENT_MAX_TURNS")
+    if not raw:
+        return DEFAULT_MAX_TURNS
+    if not raw.strip().isdigit() or int(raw) < 1:
+        raise ValueError("AGENT_MAX_TURNS must be a positive integer.")
+    return int(raw)
+
+
 @dataclass
 class AgentResult:
     """Final answer plus the full message history and number of LLM turns used."""
@@ -102,9 +112,8 @@ async def main(prompt: str) -> None:
     """CLI entry point: connect to the server and run one prompt."""
     load_dotenv()
     model = os.environ["AGENT_MODEL"]
-    max_turns = int(os.environ.get("AGENT_MAX_TURNS", str(DEFAULT_MAX_TURNS)))
-    llm = AsyncAnthropic()
-    async with MCPClient() as client:
+    max_turns = max_turns_from_env()
+    async with AsyncAnthropic() as llm, MCPClient() as client:
         result = await run_agent(prompt, client, llm, model, max_turns)
     print(result.answer)
 
