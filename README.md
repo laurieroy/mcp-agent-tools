@@ -149,7 +149,7 @@ Resource limits:
 
 - at most 100 rows and 8192 bytes of output, with a `[Results truncated]` marker
 - `SQLITE_LIMIT_LENGTH` set to 8192
-- queries taking longer than 1 s are aborted (`set_progress_handler`)
+- 1 s execution budget (`set_progress_handler`): the query is interrupted at the next progress check after the budget expires (lock waits not included)
 - column names that alone exceed the output budget are rejected
 
 Some SQLite name and syntax errors (`no such table/column/function`, `near …`, and similar) go back to the model as `SQL error: <msg>` so it can fix its query. Every other database error is reported only as `Database unavailable`.

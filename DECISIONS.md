@@ -71,6 +71,6 @@
 
 **Streamlit skill symlinks:** Streamlit created `.agents/skills/` and `.claude/skills/` symlinks into `.venv`; deleted `.claude/`, gitignored the `.agents/` link — the targets don't exist in a fresh clone or the Docker image.
 
-**Capture tool_choice:** force `get_current_weather` in the capture request so capture is reliable; the fixture shape is the same as an `auto` tool call, so mock fidelity is unchanged.
+**Capture tool_choice:** force `get_current_weather` in the capture request so capture is reliable. The block schema (`tool_use` fields, `stop_reason`, usage) matches an `auto` call, but forcing also puts `tool_use` first with no text before it; an `auto` response can lead with a text block. `test_text_before_tool_use_is_dispatched` covers that ordering by prepending a text block to the captured fixture.
 
-**Metric fixture:** I kept `open_meteo_forecast_seattle_metric.json` as an unused reference capture in case I add a units toggle later for international users; tests use only `_us.json`. This is the previous version of the fixture before I switched to US units, and will be preserved in git history, for reference. commit `86a3f68` Updated to US units: commit `7353f4f5` Removed metric fixture: commit `341f7c9b1` 
+**Metric fixture:** removed `open_meteo_forecast_seattle_metric.json` in `341f7c9`; tests use only `_us.json`. It stays in git history as a reference in case I add a units toggle later — retrieve with `git show 341f7c9^:tests/fixtures/open_meteo_forecast_seattle_metric.json`. Captured in `86a3f68`; switched to US units in `7353f4f5`.
