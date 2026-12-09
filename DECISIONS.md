@@ -74,3 +74,5 @@
 **Capture tool_choice:** force `get_current_weather` in the capture request so capture is reliable. The block schema (`tool_use` fields, `stop_reason`, usage) matches an `auto` call, but forcing also puts `tool_use` first with no text before it; an `auto` response can lead with a text block. `test_text_before_tool_use_is_dispatched` covers that ordering by prepending a text block to the captured fixture.
 
 **Metric fixture:** removed `open_meteo_forecast_seattle_metric.json` in `341f7c9`; tests use only `_us.json`. It stays in git history as a reference in case I add a units toggle later — retrieve with `git show 341f7c9^:tests/fixtures/open_meteo_forecast_seattle_metric.json`. Captured in `86a3f68`; switched to US units in `7353f4f5`.
+
+**Weather rate limits:** retry HTTP 429 up to two times, honor `Retry-After` up to a 2 s cap (otherwise use short exponential backoff), then return a safe retry-later error — transient throttles get a chance to recover without unbounded waits.

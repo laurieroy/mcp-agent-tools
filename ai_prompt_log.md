@@ -427,3 +427,8 @@ The baseline treated every stop reason other than `tool_use` as a finished answe
 - **Bug:** `WMO_CODES` was missing 56/57 (freezing drizzle), 66/67 (freezing rain), 77 (snow grains) and 85/86 (snow showers), so the model saw `"WMO code 66"` instead of "Light freezing rain" — the condition most likely to delay dispatch; re-added from Open-Meteo's docs, and `test_wmo_codes_cover_every_open_meteo_code` pins all 28 codes.
 - **Commits:** on `rabbit`.
 - **Escaped defects:** the seven bugs above escaped the M3–M7 DoD gates.
+
+## Weather rate-limit follow-up
+
+- **Bug (test failure):** the first full suite after adding weather rate-limit tests reported 82 passed and one failed with `NameError: name 'ToolInputError' is not defined` in `test_weather_returns_safe_error_after_rate_limit_retries`. Root cause: the new test referenced `ToolInputError` without importing it. Fix: imported `ToolInputError` in `tests/test_server_tools.py`. Fix commit: pending.
+- **Escaped defects:** none found.

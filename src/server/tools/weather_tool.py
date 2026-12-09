@@ -1,6 +1,10 @@
 """Async Open-Meteo weather client."""
 
+import asyncio
 import json
+import math
+from datetime import UTC, datetime
+from email.utils import parsedate_to_datetime
 
 import httpx
 
@@ -9,6 +13,9 @@ from src.server.tools.errors import ToolInputError
 GEOCODING_URL = "https://geocoding-api.open-meteo.com/v1/search"
 FORECAST_URL = "https://api.open-meteo.com/v1/forecast"
 TIMEOUT_SECONDS = 10.0
+MAX_RATE_LIMIT_RETRIES = 2
+MAX_RETRY_DELAY_SECONDS = 2.0
+RETRY_BACKOFF_SECONDS = 0.25
 US_UNITS = {"temperature_unit": "fahrenheit", "wind_speed_unit": "mph", "precipitation_unit": "inch"}
 UNIT_LABELS = {"mp/h": "mph"}
 
@@ -44,20 +51,58 @@ WMO_CODES = {
 }
 
 
+def _retry_delay(retry_after: str | None, retry_index: int) -> float:
+    """Return a bounded Retry-After delay, or a short exponential fallback."""
+    fallback = RETRY_BACKOFF_SECONDS * (2**retry_index)
+    if not retry_after:
+        return min(fallback, MAX_RETRY_DELAY_SECONDS)
+
+    try:
+        delay = float(retry_after)
+        if not math.isfinite(delay):
+            raise ValueError
+    except ValueError:
+        try:
+            retry_at = parsedate_to_datetime(retry_after)
+            if retry_at.tzinfo is None:
+                retry_at = retry_at.replace(tzinfo=UTC)
+            delay = (retry_at - datetime.now(UTC)).total_seconds()
+        except (TypeError, ValueError, OverflowError):
+            delay = fallback
+    return min(max(delay, 0.0), MAX_RETRY_DELAY_SECONDS)
+
+
+async def _get(
+    client: httpx.AsyncClient, url: str, params: dict[str, object]
+) -> httpx.Response:
+    """GET a weather endpoint, retrying boundedly when it rate-limits us."""
+    for retry_index in range(MAX_RATE_LIMIT_RETRIES + 1):
+        response = await client.get(url, params=params)
+        if response.status_code != 429:
+            response.raise_for_status()
+            return response
+        if retry_index == MAX_RATE_LIMIT_RETRIES:
+            raise ToolInputError("Weather service is rate-limited. Try again shortly.")
+        await asyncio.sleep(
+            _retry_delay(response.headers.get("Retry-After"), retry_index)
+        )
+    raise AssertionError("unreachable")
+
+
 async def get_current_weather(city: str) -> str:
     """Look up a city via Open-Meteo geocoding, then fetch its current weather.
 
     Returns a JSON string with temperature, conditions, precipitation, and wind speed.
     """
     async with httpx.AsyncClient(timeout=TIMEOUT_SECONDS) as client:
-        geo = await client.get(GEOCODING_URL, params={"name": city, "count": 1})
-        geo.raise_for_status()
+        geo = await _get(client, GEOCODING_URL, {"name": city, "count": "1"})
         results = geo.json().get("results")
         if not results:
             raise ToolInputError(f"City not found: {city}")
         place = results[0]
 
-        forecast = await client.get(
+        forecast = await _get(
+            client,
             FORECAST_URL,
             params={
                 "latitude": place["latitude"],
